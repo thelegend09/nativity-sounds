@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Effets sonores nativité</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+  <style>
+    .is-playing {
+      background-color: #23d160; /* Bulma success color */
+      color: white;
+    }
+    .indicator {
+      margin-left: 10px;
+      color: #ff3860; /* Bulma danger color */
+      font-weight: bold;
+    }
+
+    .title {
+      padding-right: 1em;
+    }
+
+    #container {
+      margin-top: 1em;
+        gap: 1em;
+        > div {
+            flex-grow: 1;
+            padding: 1em;
+            border: 1px solid lightseagreen;
+            border-radius: 10px;
+        }
+    }
+
+    
+    .desktop-size {
+      /* grosseur ordi */
+      min-width: 15%;
+
+
+      .title {
+        font-size: 1rem;
+      }    
+      
+      button span {
+        font-size: 1rem; 
+      }
+    }
+    
+    .mobile-size {
+      /* grosseur pour cell */
+      width: 40%;
+
+      .title {
+        font-size: 2.5rem;
+      }    
+
+      button span {
+          font-size: 2.5rem; 
+      }
+    }
+
+
+  </style>
+</head>
+<body x-data="{mobileSize: false}">
+  <section class="section">
+    <div class="container" x-data="audioPlayer()">
+      <span class="title">Effets sonores nativité</span>
+      <button class="button" @click="mobileSize = !mobileSize">
+        <span x-show="mobileSize === true">Afficher plus petit</span>
+        <span x-show="mobileSize === false">Afficher plus gros</span>
+      </button>
+      <div id="container" class="is-flex is-flex-wrap-wrap">
+        <template x-for="(track, index) in tracks" :key="index">
+          <div class="has-background-light" :class="mobileSize ? 'mobile-size' : 'desktop-size'">
+               <p class="title" x-text="track.name"></p>
+              <div class="buttons">
+                <button 
+                  class="button is-primary" 
+                  :class="{'is-playing': track.isPlaying}"
+                  @click="togglePlay(track)"
+                >
+                  <span x-text="track.isPlaying ? 'Stop 🔊' : 'Play ▶'"></span>
+                </button>
+              </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    function audioPlayer() {
+
+
+// ane.mp3
+// chorale d'anges.mp3
+// crédits.mp3
+// cri de peur.mp3
+// FIN DE L'ACTE.mp3
+// mouton.mp3
+// pas.mp3
+// ville.mp3
+
+      return {
+        tracks: [
+          { name: '👼 chorale d’anges', src: 'angelic_choir.mp3', isPlaying: false, audio: null },
+          { name: '👼 visite d’un ange', src: 'swoosh-gab.mp3', isPlaying: false, audio: null },
+          { name: '🏙 ville', src: 'city_market.mp3', isPlaying: false, audio: null },
+          { name: '🐴 âne', src: 'donkey.mp3', isPlaying: false, audio: null },
+          { name: '🐑 mouton', src: 'sheep.mp3', isPlaying: false, audio: null },
+          { name: '🐫 chameau', src: 'camel-sound.mp3', isPlaying: false, audio: null },
+          { name: '⌛ dans le désert', src: 'desert_wind.mp3', isPlaying: false, audio: null },
+          { name: '👣 marcher #1', src: 'footsteps.mp3', isPlaying: false, audio: null },
+          { name: '👣 marcher #2', src: 'footsteps-2.mp3', isPlaying: false, audio: null },
+          { name: '😱 cri de peur', src: 'scream.mp3', isPlaying: false, audio: null },
+          { name: '👶🤩 bébé cute', src: 'baby-babble.mp3', isPlaying: false, audio: null },
+          { name: '👶😢 bébé pleure', src: 'baby-cry.mp3', isPlaying: false, audio: null },
+          { name: '👑 Hérode', src: 'herod.mp3', isPlaying: false, audio: null },
+          { name: 'FIN DE L’ACTE', src: 'END_OF_ACT.mp3', isPlaying: false, audio: null },
+          { name: 'crédits.mp3', src: 'credits.mp3', isPlaying: false, audio: null },
+          // Add more tracks as needed
+
+        ],
+        togglePlay(track) {
+          if (!track.audio) {
+            track.audio = new Audio(track.src);
+            track.audio.loop = false;
+            track.audio.addEventListener('ended', () => {
+              track.isPlaying = false;
+            });
+          }
+          
+          if (track.isPlaying) {
+            track.audio.pause();
+            track.isPlaying = false;
+          } else {
+            // Pause all other tracks
+            this.tracks.forEach(t => {
+              if (t !== track && t.isPlaying) {
+                t.audio.pause();
+                t.isPlaying = false;
+              }
+            });
+            track.audio.play();
+            track.isPlaying = true;
+          }
+        }
+      }
+    }
+  </script>
+</body>
+</html>
