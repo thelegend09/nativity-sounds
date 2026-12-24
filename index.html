@@ -1,152 +1,527 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171614">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nativité">
   <title>Effets sonores nativité</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+  <script defer src="vendor/alpine.min.js"></script>
   <style>
-    .is-playing {
-      background-color: #23d160; /* Bulma success color */
-      color: white;
+    :root {
+      color-scheme: dark;
+      --bg: #171614;
+      --side: #1f1d1a;
+      --line: #3d3934;
+      --text: #ece7de;
+      --muted: #aaa297;
+      --on: #e9a63f;
+      --on-text: #1c1406;
+      --stop: #b93a2b;
     }
-    .indicator {
-      margin-left: 10px;
-      color: #ff3860; /* Bulma danger color */
-      font-weight: bold;
+    * { box-sizing: border-box; }
+    [x-cloak] { display: none !important; }
+    ::selection { background: var(--on); color: var(--on-text); }
+    :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid; overflow: hidden;
+      grid-template: "steps board" minmax(0, 1fr) "transport transport" auto / 19rem minmax(0, 1fr);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+      background: var(--bg); color: var(--text);
+      font: 1rem/1.3 system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none;
     }
+    button, input { font: inherit; color: inherit; }
+    button { background: none; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; touch-action: manipulation; }
+    button:hover { border-color: var(--muted); }
+    button:disabled { opacity: .4; cursor: default; }
+    input[type=range] { accent-color: var(--on); height: 2.75rem; margin: 0; min-width: 0; }
+    input[type=text] { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .5rem; min-width: 0; user-select: text; -webkit-user-select: text; }
+    .plain { border-color: transparent; color: var(--muted); padding: .6rem .5rem; text-decoration: underline; text-underline-offset: 3px; }
 
-    .title {
-      padding-right: 1em;
+    /* Déroulement */
+    .steps { grid-area: steps; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); padding-bottom: 1rem; }
+    .steps header { display: flex; align-items: center; justify-content: space-between; padding: .25rem .5rem .25rem 1rem; color: var(--muted); font-size: .875rem; }
+    .steps header .error { color: #f08b7c; }
+    .steps h2 { margin: 1.25rem 1rem .35rem; font-size: .875rem; font-weight: 600; color: var(--muted); }
+    .step { display: flex; gap: .6rem; align-items: baseline; width: 100%; min-height: 2.75rem; padding: .65rem 1rem; border: 0; border-radius: 0; text-align: left; font-size: 1.0625rem; }
+    .step .n { flex: none; width: 1.3rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+    .step.trans { font-size: .9375rem; color: var(--muted); }
+    .step:hover { background: #2a2723; }
+    .step.current { background: var(--on); color: var(--on-text); font-weight: 650; }
+    .step.current .n { color: inherit; }
+    .edit-step { padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+    .edit-step.current { background: #2d2820; }
+    .edit-step input { width: 100%; }
+    .edit-step .plain { font-size: .875rem; }
+
+    /* Sons */
+    .board { grid-area: board; overflow-y: auto; padding: 1rem 1.5rem 2rem; }
+    h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+    .ref { color: var(--muted); margin: .25rem 0 0; min-height: 1.3em; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 1.25rem; border-bottom: 1px solid var(--line); min-height: 2.75rem; }
+    .section-head h2 { margin: 0 auto 0 0; font-size: 1rem; font-weight: 600; }
+    .section-head label { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .875rem; }
+    .section-head input[type=range] { width: 7.5rem; }
+
+    .near { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; min-height: 4.5rem; }
+    .near .sound { min-width: 9.5rem; min-height: 4.5rem; font-size: 1.125rem; border-color: var(--muted); }
+    .sound { padding: .55rem .8rem; text-align: left; min-height: 3.25rem; }
+    .sound small { display: block; font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sound.on { background: var(--on); border-color: var(--on); color: var(--on-text); }
+    .sound.on small { color: inherit; }
+    .sound.chosen { outline: 2px dashed var(--on); outline-offset: 2px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; margin-top: .75rem; }
+
+    .ambs { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 2rem; }
+    .amb { display: grid; grid-template-columns: 1fr 6.5rem; align-items: center; gap: .75rem; min-height: 3rem; }
+    .amb button { border: 0; padding: .7rem 0; text-align: left; color: var(--muted); }
+    .amb.on button { color: var(--on); font-weight: 650; }
+
+    .save { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+    .save input { flex: 1 1 12rem; }
+    .save button { padding: .5rem .9rem; }
+    .hint { color: var(--muted); margin: .75rem 0 0; max-width: 65ch; }
+
+    /* Commandes */
+    .transport { grid-area: transport; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--side); border-top: 1px solid var(--line); }
+    .transport button { min-height: 4rem; padding: 0 1.25rem; font-size: 1.0625rem; }
+    .next { display: flex; align-items: center; justify-content: center; gap: .6rem; border-color: var(--text); font-weight: 650; }
+    .next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .next .to { font-weight: 400; }
+    .stop { background: var(--stop); border-color: var(--stop); color: #fff; font-weight: 650; }
+
+    @media (max-width: 900px) { body { grid-template-columns: 15.5rem minmax(0, 1fr); } .board { padding-inline: 1rem; } }
+    @media (max-width: 640px) {
+      body { grid-template: "steps" 34dvh "board" minmax(0, 1fr) "transport" auto / minmax(0, 1fr); }
+      .steps { border-right: 0; border-bottom: 1px solid var(--line); }
+      .transport { gap: .5rem; padding-inline: .5rem; }
+      .transport button { padding: 0 .75rem; font-size: 1rem; }
     }
-
-    #container {
-      margin-top: 1em;
-        gap: 1em;
-        > div {
-            flex-grow: 1;
-            padding: 1em;
-            border: 1px solid lightseagreen;
-            border-radius: 10px;
-        }
-    }
-
-    
-    .desktop-size {
-      /* grosseur ordi */
-      min-width: 15%;
-
-
-      .title {
-        font-size: 1rem;
-      }    
-      
-      button span {
-        font-size: 1rem; 
-      }
-    }
-    
-    .mobile-size {
-      /* grosseur pour cell */
-      width: 40%;
-
-      .title {
-        font-size: 2.5rem;
-      }    
-
-      button span {
-          font-size: 2.5rem; 
-      }
-    }
-
-
   </style>
 </head>
-<body x-data="{mobileSize: false}">
-  <section class="section">
-    <div class="container" x-data="audioPlayer()">
-      <span class="title">Effets sonores nativité</span>
-      <button class="button" @click="mobileSize = !mobileSize">
-        <span x-show="mobileSize === true">Afficher plus petit</span>
-        <span x-show="mobileSize === false">Afficher plus gros</span>
-      </button>
-      <div id="container" class="is-flex is-flex-wrap-wrap">
-        <template x-for="(track, index) in tracks" :key="index">
-          <div class="has-background-light" :class="mobileSize ? 'mobile-size' : 'desktop-size'">
-               <p class="title" x-text="track.name"></p>
-              <div class="buttons">
-                <button 
-                  class="button is-primary" 
-                  :class="{'is-playing': track.isPlaying}"
-                  @click="togglePlay(track)"
-                >
-                  <span x-text="track.isPlaying ? 'Stop 🔊' : 'Play ▶'"></span>
-                </button>
-              </div>
+<body x-data="regie()" @keydown.window="key($event)">
+
+  <nav class="steps" aria-label="Déroulement">
+    <header>
+      <span x-text="status" :class="{ error: missing.length }"></span>
+      <button class="plain" @click="editing = !editing" x-text="editing ? 'Terminer' : 'Modifier'"></button>
+    </header>
+    <template x-for="(s, i) in steps" :key="s.id">
+      <div :data-i="i">
+        <h2 x-show="i === 0 || steps[i - 1].act !== s.act" x-text="s.act"></h2>
+        <template x-if="!editing">
+          <button class="step" :class="{ trans: s.trans, current: i === index }" :aria-current="i === index ? 'step' : null"
+                  @click="go(i); $el.blur()">
+            <span class="n" x-text="number(i)"></span><span x-text="s.name"></span>
+          </button>
+        </template>
+        <template x-if="editing">
+          <div class="edit-step" :class="{ current: i === index }">
+            <input type="text" aria-label="Nom" x-model="s.name" @focus="index = i" @change="persist()">
+            <button class="plain" :disabled="i === 0" @click="move(i, -1)">Monter</button>
+            <button class="plain" :disabled="i === steps.length - 1" @click="move(i, 1)">Descendre</button>
+            <button class="plain" @click="remove(i)">Supprimer</button>
           </div>
         </template>
       </div>
+    </template>
+    <button class="plain" x-show="editing" x-cloak @click="restore()">Revenir à la liste d’origine</button>
+  </nav>
+
+  <main class="board">
+    <h1 x-text="step ? step.name : 'Effets sonores nativité'"></h1>
+    <p class="ref" x-text="step ? step.ref : 'Appuyez sur Suivant pour commencer.'"></p>
+
+    <p class="hint" x-show="editing" x-cloak>Touchez un effet ou une musique pour l’ajouter à cette étape ou l’en retirer.</p>
+    <div class="near" x-show="step">
+      <template x-for="t in nearTracks" :key="t.src">
+        <button class="sound" :class="{ on: t.playing }" :disabled="!t.ready" @click="tap(t); $el.blur()">
+          <span x-text="t.name"></span><small x-text="time(t)"></small>
+        </button>
+      </template>
     </div>
-  </section>
+
+    <div class="section-head">
+      <h2>Ambiances</h2>
+      <button class="plain" x-show="mixCount" x-cloak @click="saving = !saving">Enregistrer ce mélange</button>
+      <label>Volume <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes.ambiance" @input="setBus('ambiance')"></label>
+    </div>
+    <form class="save" x-show="saving && mixCount" x-cloak @submit.prevent="addScene()">
+      <input type="text" x-model="newName" placeholder="Nom de la scène" aria-label="Nom de la scène">
+      <button type="submit" :disabled="!newName.trim()">Ajouter une scène</button>
+      <button type="button" x-show="step" @click="replaceMix()" x-text="step ? `Remplacer « ${step.name} »` : ''"></button>
+    </form>
+    <div class="ambs">
+      <template x-for="t in ofKind('ambiance')" :key="t.src">
+        <div class="amb" :class="{ on: t.playing }">
+          <button :disabled="!t.ready" :aria-pressed="t.playing" @click="tapAmbiance(t); $el.blur()" x-text="t.name"></button>
+          <input type="range" min="0.05" max="1" step="0.05" x-show="t.playing" :aria-label="`Volume, ${t.name}`"
+                 x-model.number="t.level" @input="ramp(t, t.level, 50)">
+        </div>
+      </template>
+    </div>
+
+    <template x-for="k in [['effet', 'Tous les effets'], ['musique', 'Musique']]" :key="k[0]">
+      <section>
+        <div class="section-head">
+          <h2 x-text="k[1]"></h2>
+          <label>Volume <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes[k[0]]" @input="setBus(k[0])"></label>
+        </div>
+        <div class="grid">
+          <template x-for="t in ofKind(k[0])" :key="t.src">
+            <button class="sound" :class="{ on: t.playing, chosen: editing && step?.near.includes(t.src) }" :disabled="!t.ready"
+                    @click="tap(t); $el.blur()">
+              <span x-text="t.name"></span><small x-text="time(t)"></small>
+            </button>
+          </template>
+        </div>
+      </section>
+    </template>
+  </main>
+
+  <div class="transport">
+    <button :disabled="index < 1" @click="advance(-1); $el.blur()">Précédent</button>
+    <button class="next" :disabled="index >= steps.length - 1" @click="advance(1); $el.blur()">
+      <span>Suivant</span><span class="to" x-text="steps[index + 1]?.name"></span>
+    </button>
+    <button class="stop" @click="stopAll(); $el.blur()">Tout arrêter</button>
+  </div>
 
   <script>
-    function audioPlayer() {
+    // ambiance : en boucle, se superposent. effet : une fois, se superposent. musique : une à la fois.
+    // lufs : volume mesuré du fichier (ffmpeg -i x.mp3 -af ebur128 -f null -). Sert à égaliser les sons.
+    const TRACKS = [
+      { kind: 'ambiance', name: 'Temple', src: 'temple.mp3', lufs: -19.5 },
+      { kind: 'ambiance', name: 'Village calme', src: 'village.mp3', lufs: -20.4 },
+      { kind: 'ambiance', name: 'Ville', src: 'city_market.mp3', lufs: -27.8 },
+      { kind: 'ambiance', name: 'Palais, murmures', src: 'palais-murmures.mp3', lufs: -27.5 },
+      { kind: 'ambiance', name: 'Étable', src: 'etable.mp3', lufs: -23.5 },
+      { kind: 'ambiance', name: 'Nuit, grillons', src: 'nuit-grillons.mp3', lufs: -39.4 },
+      { kind: 'ambiance', name: 'Feu de camp', src: 'feu-de-camp.mp3', lufs: -34.8 },
+      { kind: 'ambiance', name: 'Désert', src: 'desert_wind.mp3', lufs: -29.4 },
+      { kind: 'ambiance', name: 'Musique d’Égypte', src: 'egypte.mp3', lufs: -20.4 },
+      { kind: 'ambiance', name: 'Marche 1', src: 'footsteps.mp3', lufs: -30.5 },
+      { kind: 'ambiance', name: 'Marche 2', src: 'footsteps-2.mp3', lufs: -37.2 },
+      { kind: 'ambiance', name: 'Course', src: 'course.mp3', lufs: -17.7 },
+      { kind: 'ambiance', name: 'Sabots', src: 'sabots-marche.mp3', lufs: -30.8 },
+      { kind: 'ambiance', name: 'Pas dans le sable', src: 'pas-sable.mp3', lufs: -20.9 },
+      { kind: 'ambiance', name: 'Clochettes de caravane', src: 'clochettes-caravane.mp3', lufs: -21.2 },
 
+      { kind: 'effet', name: '👼 Visite d’un ange', src: 'swoosh-gab.mp3', lufs: -9.5 },
+      { kind: 'effet', name: '💭 Rêve', src: 'reve.mp3', lufs: -33.3 },
+      { kind: 'effet', name: '⏳ Saut dans le temps', src: 'saut-temps.mp3', lufs: -19.6 },
+      { kind: 'effet', name: '✨ Étoile', src: 'etoile.mp3', lufs: -21.7 },
+      { kind: 'effet', name: '🎺 Fanfare', src: 'fanfare.mp3', lufs: -14.5 },
+      { kind: 'effet', name: '👑 Hérode', src: 'herod.mp3', lufs: -9.8 },
+      { kind: 'effet', name: '⚰️ Hérode est mort', src: 'herode-est-mort.mp3', lufs: -18.5 },
+      { kind: 'effet', name: '😨 Archélaüs est roi', src: 'archelaus.mp3', lufs: -16.2 },
+      { kind: 'effet', name: '🚪 On frappe 1', src: 'porte-frappe.mp3', lufs: -18.4 },
+      { kind: 'effet', name: '🚪 On frappe 2', src: 'porte-frappe-2.mp3', lufs: -28.5 },
+      { kind: 'effet', name: '🚪 Porte qui grince', src: 'porte-grince.mp3', lufs: -34.7 },
+      { kind: 'effet', name: '🐴 Âne', src: 'donkey.mp3', lufs: -28.5 },
+      { kind: 'effet', name: '🐂 Bœuf', src: 'boeuf.mp3', lufs: -10.6 },
+      { kind: 'effet', name: '🐑 Mouton', src: 'sheep.mp3', lufs: -12.4 },
+      { kind: 'effet', name: '🐫 Chameau', src: 'camel-sound.mp3', lufs: -15 },
+      { kind: 'effet', name: '😱 Cri de peur', src: 'scream.mp3', lufs: -16.4 },
+      { kind: 'effet', name: '👶 Bébé cute', src: 'baby-babble.mp3', lufs: -18.7 },
+      { kind: 'effet', name: '😢 Bébé pleure', src: 'baby-cry.mp3', lufs: -24.3 },
 
-// ane.mp3
-// chorale d'anges.mp3
-// crédits.mp3
-// cri de peur.mp3
-// FIN DE L'ACTE.mp3
-// mouton.mp3
-// pas.mp3
-// ville.mp3
+      { kind: 'musique', name: 'Douce nuit (avant-spectacle)', src: 'avant-spectacle.mp3', lufs: -19.5, loop: true },
+      { kind: 'musique', name: 'Chorale d’anges', src: 'angelic_choir.mp3', lufs: -12.6 },
+      { kind: 'musique', name: 'Gloria', src: 'gloria.mp3', lufs: -13.4 },
+      { kind: 'musique', name: 'Flûte de berger', src: 'flute-berger.mp3', lufs: -12 },
+      { kind: 'musique', name: 'Berceuse', src: 'berceuse.mp3', lufs: -15.4 },
+      { kind: 'musique', name: 'Fin de l’acte', src: 'END_OF_ACT.mp3', lufs: -21.1 },
+      { kind: 'musique', name: 'Crédits', src: 'credits.mp3', lufs: -13.2 },
+    ];
 
-      return {
-        tracks: [
-          { name: '👼 chorale d’anges', src: 'angelic_choir.mp3', isPlaying: false, audio: null },
-          { name: '👼 visite d’un ange', src: 'swoosh-gab.mp3', isPlaying: false, audio: null },
-          { name: '🏙 ville', src: 'city_market.mp3', isPlaying: false, audio: null },
-          { name: '🐴 âne', src: 'donkey.mp3', isPlaying: false, audio: null },
-          { name: '🐑 mouton', src: 'sheep.mp3', isPlaying: false, audio: null },
-          { name: '🐫 chameau', src: 'camel-sound.mp3', isPlaying: false, audio: null },
-          { name: '⌛ dans le désert', src: 'desert_wind.mp3', isPlaying: false, audio: null },
-          { name: '👣 marcher #1', src: 'footsteps.mp3', isPlaying: false, audio: null },
-          { name: '👣 marcher #2', src: 'footsteps-2.mp3', isPlaying: false, audio: null },
-          { name: '😱 cri de peur', src: 'scream.mp3', isPlaying: false, audio: null },
-          { name: '👶🤩 bébé cute', src: 'baby-babble.mp3', isPlaying: false, audio: null },
-          { name: '👶😢 bébé pleure', src: 'baby-cry.mp3', isPlaying: false, audio: null },
-          { name: '👑 Hérode', src: 'herod.mp3', isPlaying: false, audio: null },
-          { name: 'FIN DE L’ACTE', src: 'END_OF_ACT.mp3', isPlaying: false, audio: null },
-          { name: 'crédits.mp3', src: 'credits.mp3', isPlaying: false, audio: null },
-          // Add more tracks as needed
+    // amb : ambiances et leur volume (0 à 1). play : sons lancés avec l'étape.
+    // near : sons proposés en gros boutons. trans : transition. plain : sans numéro.
+    const ANGE = 'swoosh-gab.mp3', TEMPS = 'saut-temps.mp3', FIN = 'END_OF_ACT.mp3';
+    const SHOW = {
+      'Accueil': [
+        { name: 'Avant le spectacle', plain: true, play: ['avant-spectacle.mp3'] },
+      ],
+      'Les annonces': [
+        { name: 'Zacharie au temple', ref: 'Luc 1.5-25', amb: { 'temple.mp3': .8 }, near: [ANGE] },
+        { name: 'Six mois plus tard', trans: true, play: [TEMPS] },
+        { name: 'L’ange visite Marie', ref: 'Luc 1.26-38', amb: { 'village.mp3': .7 }, near: [ANGE, 'angelic_choir.mp3'] },
+        { name: 'Marie part chez Élisabeth', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 } },
+        { name: 'Marie chez Élisabeth', ref: 'Luc 1.39-56', amb: { 'village.mp3': .7 }, near: ['porte-frappe.mp3', 'porte-grince.mp3'] },
+        { name: 'Trois mois plus tard, Marie rentre', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 }, play: [TEMPS] },
+        { name: 'Naissance de Jean', ref: 'Luc 1.57-80', amb: { 'village.mp3': .5, 'palais-murmures.mp3': .5 }, near: ['baby-cry.mp3'] },
+        { name: 'La nuit tombe', trans: true, amb: { 'nuit-grillons.mp3': .8 } },
+        { name: 'Le rêve de Joseph', ref: 'Matthieu 1.18-25', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE, FIN] },
+      ],
+      'Bethléem': [
+        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'desert_wind.mp3': .6, 'sabots-marche.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
+        { name: 'Pas de place à Bethléem', ref: 'Luc 2.6-7', amb: { 'city_market.mp3': .8 }, near: ['porte-frappe.mp3', 'porte-frappe-2.mp3', 'porte-grince.mp3', 'donkey.mp3'] },
+        { name: 'Vers l’étable', trans: true, amb: { 'nuit-grillons.mp3': .6, 'footsteps-2.mp3': .9 }, near: ['porte-grince.mp3'] },
+        { name: 'Naissance de Jésus', ref: 'Luc 2.6-7', amb: { 'etable.mp3': .7, 'nuit-grillons.mp3': .4 }, near: ['baby-cry.mp3', 'boeuf.mp3', 'donkey.mp3', 'berceuse.mp3'] },
+        { name: 'Dans les champs', trans: true, amb: { 'nuit-grillons.mp3': .8, 'feu-de-camp.mp3': .6 } },
+        { name: 'Les bergers et les anges', ref: 'Luc 2.8-14', amb: { 'nuit-grillons.mp3': .7, 'feu-de-camp.mp3': .7 }, near: ['flute-berger.mp3', 'sheep.mp3', ANGE, 'scream.mp3', 'angelic_choir.mp3', 'gloria.mp3'] },
+        { name: 'Les bergers courent', trans: true, amb: { 'nuit-grillons.mp3': .5, 'course.mp3': 1 } },
+        { name: 'Les bergers à la crèche', ref: 'Luc 2.15-20', amb: { 'etable.mp3': .6, 'nuit-grillons.mp3': .4 }, near: ['sheep.mp3', 'baby-babble.mp3'] },
+        { name: 'Quarante jours plus tard, vers Jérusalem', trans: true, amb: { 'footsteps.mp3': .8, 'sabots-marche.mp3': .7 }, play: [TEMPS] },
+        { name: 'Siméon et Anne au temple', ref: 'Luc 2.21-38', amb: { 'temple.mp3': .8, 'palais-murmures.mp3': .3 }, near: ['baby-babble.mp3', FIN] },
+      ],
+      'Les mages': [
+        { name: 'Deux ans plus tard', trans: true, play: [TEMPS] },
+        { name: 'Les mages suivent l’étoile', ref: 'Matthieu 2.1-2', amb: { 'desert_wind.mp3': .6, 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['etoile.mp3', 'camel-sound.mp3'] },
+        { name: 'Les mages chez Hérode', ref: 'Matthieu 2.1-8', amb: { 'palais-murmures.mp3': .8 }, near: ['fanfare.mp3', 'herod.mp3'] },
+        { name: 'La caravane repart', trans: true, amb: { 'pas-sable.mp3': .7, 'clochettes-caravane.mp3': .7 }, near: ['etoile.mp3', 'camel-sound.mp3'] },
+        { name: 'Les mages chez Jésus', ref: 'Matthieu 2.9-12', amb: { 'village.mp3': .6 }, near: ['etoile.mp3', 'porte-frappe.mp3', 'baby-babble.mp3', 'camel-sound.mp3'] },
+        { name: 'Les mages rentrent chez eux', trans: true, amb: { 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['camel-sound.mp3', FIN] },
+      ],
+      'L’Égypte et Nazareth': [
+        { name: 'L’ange avertit Joseph', ref: 'Matthieu 2.13', amb: { 'nuit-grillons.mp3': .7 }, near: ['reve.mp3', ANGE] },
+        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'nuit-grillons.mp3': .4, 'sabots-marche.mp3': .8, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
+        { name: 'En Égypte', ref: 'Matthieu 2.15-20', amb: { 'egypte.mp3': .7 }, near: ['herode-est-mort.mp3', 'reve.mp3', ANGE] },
+        { name: 'Sur la route du retour', trans: true, ref: 'Matthieu 2.21-22', amb: { 'desert_wind.mp3': .5, 'sabots-marche.mp3': .8 }, near: ['archelaus.mp3', 'reve.mp3', 'donkey.mp3'] },
+        { name: 'La famille s’installe à Nazareth', ref: 'Matthieu 2.23', amb: { 'village.mp3': .7 }, near: ['baby-babble.mp3', FIN] },
+        { name: 'Crédits', plain: true, play: ['credits.mp3'] },
+      ],
+    };
 
-        ],
-        togglePlay(track) {
-          if (!track.audio) {
-            track.audio = new Audio(track.src);
-            track.audio.loop = false;
-            track.audio.addEventListener('ended', () => {
-              track.isPlaying = false;
-            });
-          }
-          
-          if (track.isPlaying) {
-            track.audio.pause();
-            track.isPlaying = false;
-          } else {
-            // Pause all other tracks
-            this.tracks.forEach(t => {
-              if (t !== track && t.isPlaying) {
-                t.audio.pause();
-                t.isPlaying = false;
-              }
-            });
-            track.audio.play();
-            track.isPlaying = true;
-          }
-        }
+    const defaultSteps = () => Object.entries(SHOW).flatMap(([act, list]) =>
+      list.map(s => ({ ref: '', amb: {}, play: [], near: [], trans: false, plain: false, ...structuredClone(s), act })))
+      .map((s, id) => ({ ...s, id }));
+
+    const STORE = 'nativite-etapes-v1';
+    const CACHE = 'nativite-v1'; // même nom dans sw.js
+    const FADE = 1200;
+    const TARGET = { ambiance: -24, effet: -16, musique: -17 };
+    const trim = t => 10 ** (Math.min(14, TARGET[t.kind] - t.lufs) / 20);
+
+    // Ouverte en double-cliquant (file://), la page ne peut pas passer par Web Audio :
+    // les sons jouent alors directement, sans fondu.
+    const LOCAL = location.protocol === 'file:';
+    const audios = new Map(), gains = new Map(), timers = new Map(), buses = {};
+    let ctx = null, wakeLock = null, lastAdvance = 0;
+
+    function setupAudio() {
+      ctx = new AudioContext();
+      const limiter = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 3, ratio: 12, attack: .003, release: .2 });
+      limiter.connect(ctx.destination);
+      for (const kind in TARGET) {
+        buses[kind] = new GainNode(ctx);
+        buses[kind].connect(limiter);
       }
+    }
+
+    async function loadBlob(src) {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error(`${src} : ${res.status}`);
+      const copy = res.clone();
+      const blob = await res.blob();
+      // Copie pour jouer sans Internet ; un cache plein ne doit pas bloquer le son.
+      if ('caches' in window) caches.open(CACHE).then(c => c.put(src, copy)).catch(console.warn);
+      return blob;
+    }
+
+    function regie() {
+      return {
+        steps: defaultSteps(),
+        index: -1,
+        editing: false, saving: false, newName: '',
+        volumes: { ambiance: 1, effet: 1, musique: 1 },
+        tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, level: .7, duration: 0, remaining: 0 })),
+
+        init() {
+          const saved = localStorage.getItem(STORE);
+          if (saved) this.steps = JSON.parse(saved);
+          if (!LOCAL) {
+            setupAudio();
+            // iPad : joue même en mode silencieux.
+            if (navigator.audioSession) navigator.audioSession.type = 'playback';
+            navigator.serviceWorker?.register('sw.js');
+          }
+          this.tracks.forEach(t => this.load(t));
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && this.index >= 0) this.wake();
+          });
+        },
+
+        async load(t) {
+          const a = new Audio();
+          a.preload = 'auto';
+          a.loop = t.loop;
+          a.addEventListener('loadedmetadata', () => { t.duration = a.duration; });
+          a.addEventListener('timeupdate', () => { t.remaining = a.duration - a.currentTime; });
+          a.addEventListener('ended', () => { t.playing = false; });
+          a.addEventListener('error', () => { t.error = true; t.ready = false; });
+          audios.set(t.src, a);
+          if (LOCAL) {
+            a.addEventListener('canplaythrough', () => { t.ready = true; }, { once: true });
+            a.src = t.src;
+            return;
+          }
+          try {
+            a.src = URL.createObjectURL(await loadBlob(t.src));
+            const gain = new GainNode(ctx, { gain: 0 });
+            ctx.createMediaElementSource(a).connect(gain).connect(buses[t.kind]);
+            gains.set(t.src, gain);
+            t.ready = true;
+          } catch (err) {
+            console.error(err);
+            t.error = true;
+          }
+        },
+
+        // Affichage
+        get step() { return this.steps[this.index]; },
+        get missing() { return this.tracks.filter(t => t.error); },
+        get status() {
+          if (this.missing.length) return `Introuvable : ${this.missing.map(t => t.src).join(', ')}`;
+          const n = this.tracks.filter(t => t.ready).length;
+          return n === this.tracks.length ? 'Sons prêts' : `Chargement ${n}/${this.tracks.length}`;
+        },
+        get nearTracks() { return (this.step?.near ?? []).map(src => this.track(src)); },
+        get mixCount() { return this.ofKind('ambiance').filter(t => t.playing).length; },
+        track(src) { return this.tracks.find(t => t.src === src); },
+        ofKind(kind) { return this.tracks.filter(t => t.kind === kind); },
+        number(i) {
+          const s = this.steps[i];
+          return s.trans || s.plain ? '' : this.steps.slice(0, i + 1).filter(x => !x.trans && !x.plain).length;
+        },
+        time(t) {
+          if (t.error) return 'introuvable';
+          const s = Math.max(0, Math.round(t.playing ? t.remaining : t.duration));
+          return (t.playing ? 'reste ' : '') + `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        },
+
+        // Déroulement
+        advance(d) {
+          // Ignore un double toucher accidentel.
+          if (performance.now() - lastAdvance < 350) return;
+          lastAdvance = performance.now();
+          const i = this.index + d;
+          if (i >= 0 && i < this.steps.length) this.go(i);
+        },
+        go(i) {
+          this.index = i;
+          const s = this.steps[i];
+          for (const t of this.tracks) {
+            if (t.playing && t.loop && !(t.src in s.amb) && !s.play.includes(t.src)) this.stop(t);
+          }
+          for (const src in s.amb) this.start(this.track(src), s.amb[src]);
+          for (const src of s.play) this.start(this.track(src));
+          this.$nextTick(() => document.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'center' }));
+        },
+        key(e) {
+          if (e.target.closest('input')) return;
+          if (e.key === 'Escape') return this.stopAll();
+          if (this.editing || e.repeat) return;
+          if (e.key === ' ' && e.target.closest('button')) return;
+          const d = { ' ': 1, ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+          if (d) { e.preventDefault(); this.advance(d); }
+        },
+
+        // Sons
+        tap(t) {
+          if (this.editing && this.step) {
+            const near = this.step.near;
+            near.includes(t.src) ? near.splice(near.indexOf(t.src), 1) : near.push(t.src);
+            return this.persist();
+          }
+          t.playing ? this.stop(t) : this.start(t);
+        },
+        tapAmbiance(t) { t.playing ? this.stop(t) : this.start(t, t.level); },
+        start(t, level = 1) {
+          if (!t.ready) return;
+          this.wake();
+          ctx?.resume();
+          if (t.kind === 'musique') this.ofKind('musique').filter(o => o !== t && o.playing).forEach(o => this.stop(o));
+          clearTimeout(timers.get(t.src));
+          const a = audios.get(t.src);
+          t.level = level;
+          t.playing = true;
+          // Une ambiance déjà en cours continue sans repartir du début.
+          if (!t.loop) a.currentTime = 0;
+          this.ramp(t, level, t.kind === 'ambiance' ? FADE : 10);
+          if (a.paused) a.play().catch(err => { console.error(t.src, err); t.playing = false; });
+        },
+        stop(t, ms = t.kind === 'effet' ? 200 : FADE) {
+          t.playing = false;
+          this.ramp(t, 0, ms);
+          clearTimeout(timers.get(t.src));
+          timers.set(t.src, setTimeout(() => {
+            const a = audios.get(t.src);
+            a.pause();
+            a.currentTime = 0;
+          }, LOCAL ? 0 : ms + 50));
+        },
+        stopAll() { this.tracks.filter(t => t.playing).forEach(t => this.stop(t, 300)); },
+        ramp(t, level, ms) {
+          const v = level * trim(t);
+          if (LOCAL) {
+            audios.get(t.src).volume = Math.min(1, v * this.volumes[t.kind]);
+            return;
+          }
+          const g = gains.get(t.src).gain, now = ctx.currentTime, from = g.value;
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(from, now);
+          g.linearRampToValueAtTime(v, now + ms / 1000);
+        },
+        setBus(kind) {
+          if (LOCAL) this.ofKind(kind).filter(t => t.playing).forEach(t => this.ramp(t, t.level, 0));
+          else buses[kind].gain.setTargetAtTime(this.volumes[kind], ctx.currentTime, .02);
+        },
+
+        // Modification des étapes, gardée dans ce navigateur
+        persist() { localStorage.setItem(STORE, JSON.stringify(this.steps)); },
+        mix() { return Object.fromEntries(this.ofKind('ambiance').filter(t => t.playing).map(t => [t.src, t.level])); },
+        addScene() {
+          const at = this.index + 1;
+          const act = (this.step ?? this.steps[0])?.act ?? 'Mes scènes';
+          const id = Math.max(-1, ...this.steps.map(s => s.id)) + 1;
+          this.steps.splice(at, 0, { id, act, name: this.newName.trim(), ref: '', amb: this.mix(), play: [], near: [], trans: false, plain: false });
+          this.index = at;
+          this.newName = '';
+          this.saving = false;
+          this.persist();
+        },
+        replaceMix() {
+          this.step.amb = this.mix();
+          this.saving = false;
+          this.persist();
+        },
+        move(i, d) {
+          const j = i + d;
+          const [s] = this.steps.splice(i, 1);
+          s.act = this.steps[Math.min(i, j)].act;
+          this.steps.splice(j, 0, s);
+          this.index = j;
+          this.persist();
+        },
+        remove(i) {
+          if (!confirm(`Supprimer « ${this.steps[i].name} » ?`)) return;
+          this.steps.splice(i, 1);
+          if (this.index >= i) this.index--;
+          this.persist();
+        },
+        restore() {
+          if (!confirm('Effacer vos modifications et revenir à la liste d’origine ?')) return;
+          localStorage.removeItem(STORE);
+          this.steps = defaultSteps();
+          this.index = -1;
+        },
+
+        async wake() {
+          if (wakeLock || !('wakeLock' in navigator)) return;
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+          } catch (err) {
+            console.warn('Verrou d’écran refusé', err);
+          }
+        },
+      };
     }
   </script>
 </body>
