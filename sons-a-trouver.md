@@ -36,6 +36,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `oiseaux.mp3` | ambiance | 0:22 | « Relaxing bird ambience », virtual_vibes, Pixabay n° 383855 |
 | `footsteps.mp3` | ambiance | 0:50 | [walking-dirtroadforest](https://pixabay.com/sound-effects/nature-walking-dirtroadforest-27432/) |
 | `surprise.mp3` | effet | 0:01 | [Gasp](https://pixabay.com/sound-effects/people-gasp-7063/) |
+| `swoosh-gab.mp3` | effet | 0:01 | « angelic woosh », fourni par Olivier (source à noter) |
 
 Les fichiers de plus de 1 Mo ont été réencodés à 128 kbit/s.
 
