@@ -11,7 +11,6 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `feu-de-camp.mp3` | ambiance | 1:20 | [Fire Crackling Sound](https://pixabay.com/sound-effects/nature-fire-crackling-sound-499636/) |
 | `etable.mp3` | ambiance | 2:53 | [Cows in stable](https://pixabay.com/sound-effects/nature-cows-in-stable-61677/) |
 | `palais-murmures.mp3` | ambiance | 0:50 | [Murmur](https://pixabay.com/sound-effects/people-murmur-27730/) |
-| `sabots-marche.mp3` | ambiance | 2:58 | [Foley Horse Hooves Walking](https://pixabay.com/sound-effects/nature-r26-18-foley-horse-hooves-walking-17029/) |
 | `reve.mp3` | ambiance | 2:22 | « Dream », apalonbeats, Pixabay n° 633759 |
 | `fanfare.mp3` | effet | 0:08 | [Medieval Fanfare](https://pixabay.com/sound-effects/musical-medieval-fanfare-6826/) |
 | `porte-frappe.mp3` | effet | 0:02 | [Knocking on Door](https://pixabay.com/sound-effects/household-knocking-on-door-6022/) (première séquence seulement) |

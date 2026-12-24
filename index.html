@@ -426,6 +426,7 @@
     // ambiance : en boucle, se superposent. effet : une fois, se superposent. musique : une à la fois.
     // vol : volume de départ, de 0 à 100 (voir gainOf). Se règle dans la page, son par son.
     // cuts : sons arrêtés quand celui-ci démarre.
+    // fade : durée d'entrée (ms) quand une étape le lance ; ce que l'étape arrête s'éteint au même rythme.
     // group : rangement des effets dans « Tous les sons » (voir GROUPS).
     const TRACKS = [
       { kind: 'ambiance', name: 'Musique du temple', src: 'musique-temple.mp3', vol: 47 },
@@ -435,14 +436,13 @@
       { kind: 'ambiance', name: 'Ville', src: 'city_market.mp3', vol: 78 },
       { kind: 'ambiance', name: 'Murmures de foule', src: 'palais-murmures.mp3', vol: 77 },
       { kind: 'ambiance', name: 'Étable', src: 'etable.mp3', vol: 69 },
-      { kind: 'ambiance', name: 'Nuit, grillons', src: 'nuit-grillons.mp3', vol: 70 },
+      { kind: 'ambiance', name: 'Nuit, grillons', src: 'nuit-grillons.mp3', vol: 70, fade: 5000 },
       { kind: 'ambiance', name: 'Feu de camp', src: 'feu-de-camp.mp3', vol: 92 },
       { kind: 'ambiance', name: 'Désert', src: 'desert_wind.mp3', vol: 81 },
       { kind: 'ambiance', name: 'Musique d’Égypte', src: 'egypte.mp3', vol: 45 },
       { kind: 'ambiance', name: 'Rêve', src: 'reve.mp3', vol: 51, cuts: ['egypte.mp3'] },
       { kind: 'ambiance', name: 'Marche', src: 'footsteps.mp3', vol: 68 },
       { kind: 'ambiance', name: 'Course', src: 'course.mp3', vol: 57 },
-      { kind: 'ambiance', name: 'Sabots', src: 'sabots-marche.mp3', vol: 84 },
       { kind: 'ambiance', name: 'Pas dans le sable', src: 'pas-sable.mp3', vol: 64 },
       { kind: 'ambiance', name: 'Clochettes de caravane', src: 'clochettes-caravane.mp3', vol: 64 },
 
@@ -495,7 +495,7 @@
         { name: 'Le rêve de Joseph', ref: 'Matthieu 1.18-25', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE, FIN] },
       ],
       'Bethléem': [
-        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7, 'sabots-marche.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
+        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7, 'footsteps.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
         { name: 'Pas de place à Bethléem', ref: 'Luc 2.6-7', amb: { 'city_market.mp3': .8 }, near: ['porte-frappe.mp3', 'porte-frappe-2.mp3', 'porte-grince.mp3', 'donkey.mp3'] },
         { name: 'Vers l’étable', trans: true, amb: { 'nuit-grillons.mp3': .6, 'footsteps.mp3': .9 }, near: ['porte-grince.mp3'] },
         { name: 'Naissance de Jésus', ref: 'Luc 2.6-7', amb: { 'etable.mp3': .7, 'nuit-grillons.mp3': .4 }, near: ['baby-cry.mp3', 'boeuf.mp3', 'donkey.mp3', 'berceuse.mp3'] },
@@ -503,7 +503,7 @@
         { name: 'Les bergers et les anges', ref: 'Luc 2.8-14', amb: { 'nuit-grillons.mp3': .7, 'feu-de-camp.mp3': .7 }, near: ['flute-berger.mp3', 'sheep.mp3', ANGE, 'scream.mp3', 'angelic_choir.mp3', 'gloria.mp3'] },
         { name: 'Les bergers courent', trans: true, amb: { 'nuit-grillons.mp3': .5, 'course.mp3': 1 } },
         { name: 'Les bergers à la crèche', ref: 'Luc 2.15-20', amb: { 'etable.mp3': .6, 'nuit-grillons.mp3': .4 }, near: ['sheep.mp3', 'baby-babble.mp3'] },
-        { name: 'Quarante jours plus tard, vers Jérusalem', trans: true, amb: { 'footsteps.mp3': .8, 'sabots-marche.mp3': .7 }, play: [TEMPS] },
+        { name: 'Quarante jours plus tard, vers Jérusalem', trans: true, amb: { 'footsteps.mp3': .8 }, play: [TEMPS] },
         { name: 'Siméon et Anne au temple', ref: 'Luc 2.21-38', amb: { 'musique-temple.mp3': .4, 'palais-murmures.mp3': .3 }, near: ['baby-babble.mp3', FIN] },
       ],
       'Les mages': [
@@ -516,9 +516,9 @@
       ],
       'L’Égypte et Nazareth': [
         { name: 'L’ange avertit Joseph', ref: 'Matthieu 2.13', amb: { 'nuit-grillons.mp3': .7 }, near: ['reve.mp3', ANGE] },
-        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'egypte.mp3': .7, 'nuit-grillons.mp3': .4, 'sabots-marche.mp3': .8, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
+        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'egypte.mp3': .7, 'nuit-grillons.mp3': .4, 'desert_wind.mp3': .5, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
         { name: 'En Égypte', ref: 'Matthieu 2.15-20', amb: { 'egypte.mp3': .7 }, near: ['herode-est-mort.mp3', 'reve.mp3', ANGE] },
-        { name: 'Sur la route du retour', trans: true, ref: 'Matthieu 2.21-22', amb: { 'desert_wind.mp3': .5, 'sabots-marche.mp3': .8 }, near: ['archelaus.mp3', 'reve.mp3', 'donkey.mp3'] },
+        { name: 'Sur la route du retour', trans: true, ref: 'Matthieu 2.21-22', amb: { 'desert_wind.mp3': .5, 'pas-sable.mp3': .6 }, near: ['archelaus.mp3', 'reve.mp3', 'donkey.mp3'] },
         { name: 'La famille s’installe à Nazareth', ref: 'Matthieu 2.23', amb: { 'village.mp3': .7 }, near: ['baby-babble.mp3', FIN] },
         { name: 'Crédits', plain: true, play: ['credits.mp3'] },
       ],
@@ -790,10 +790,12 @@
           this.revealStep();
         },
         playLoops(s) {
+          const loops = Object.keys(s.amb).map(src => this.track(src));
+          const out = Math.max(FADE, ...loops.filter(t => !t.playing).map(t => t.fade ?? 0));
           for (const t of this.tracks) {
-            if (t.playing && t.loop && !(t.src in s.amb) && !s.play.includes(t.src)) this.stop(t);
+            if (t.playing && t.loop && !(t.src in s.amb) && !s.play.includes(t.src)) this.stop(t, out);
           }
-          for (const src in s.amb) this.start(this.track(src), s.amb[src]);
+          for (const t of loops) this.start(t, s.amb[t.src], t.playing ? FADE : t.fade);
         },
         key(e) {
           if (e.key === 'Escape') return this.stopAll();
@@ -813,7 +815,7 @@
           }
           t.playing ? this.stop(t) : this.start(t, this.step?.amb[t.src] ?? 1);
         },
-        start(t, level = 1) {
+        start(t, level = 1, fade = t.kind === 'ambiance' ? FADE : 10) {
           t.level = level;
           if (!t.ready) return;
           this.wake();
@@ -825,7 +827,7 @@
           t.playing = true;
           t.played = true;
           if (!t.loop) t.remaining = t.duration;
-          this.ramp(t, level, t.kind === 'ambiance' ? FADE : 10);
+          this.ramp(t, level, fade);
           if (a instanceof Clip) return a.play();
           // Une ambiance déjà en cours continue ; une musique relancée pendant son fondu repart du début.
           if (!t.loop && a.currentTime && !a.ended) a.currentTime = 0;
@@ -836,12 +838,14 @@
           this.ramp(t, 0, ms);
           clearTimeout(timers.get(t.src));
           timers.set(t.src, setTimeout(() => {
+            timers.delete(t.src);
             const a = audios.get(t.src);
             a.pause();
             if (a instanceof Audio) a.currentTime = 0;
           }, LOCAL ? 0 : ms + 50));
         },
-        stopAll() { this.tracks.filter(t => t.playing).forEach(t => this.stop(t, 300)); },
+        // timers : sons encore en train de s'éteindre.
+        stopAll() { this.tracks.filter(t => t.playing || timers.has(t.src)).forEach(t => this.stop(t, 300)); },
         ramp(t, level, ms) {
           const v = level * gainOf(t);
           if (LOCAL) {
