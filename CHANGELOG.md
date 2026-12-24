@@ -14,6 +14,9 @@ Les grandes étapes du projet, de la plus récente à la plus ancienne.
 - « Trois mois plus tard, Marie rentre » vient maintenant après la naissance de Jean.
 - « Hérode est en colère » n'a plus la musique de fin d'acte.
 
+### Corrigé
+- Les curseurs du mixage s'affichent correctement dans Firefox.
+
 ## 23 décembre 2026
 
 ### Ajouté

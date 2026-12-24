@@ -138,17 +138,22 @@
     .mixer { grid-area: mix; display: flex; min-height: 0; margin-top: .75rem; padding: .9rem .6rem; background: var(--side); border: solid var(--line); border-width: 1px 0 0 1px; border-top-left-radius: 8px; }
     /* Un curseur par son de l'étape ; sur deux rangées à partir de cinq. */
     .strips { display: grid; grid-template-columns: repeat(var(--cols), 4.4rem); grid-auto-rows: minmax(0, 1fr); gap: .9rem 0; min-height: 0; }
-    .fader { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: 0; min-height: 0; font-size: .8125rem; font-weight: 600; line-height: 1.15; text-align: center; }
+    .fader {
+      --rail: .5rem; --cap-w: 1.5rem; --cap-h: 2.5rem; --cap: var(--surface); --mark: var(--text); --rim: var(--edge);
+      display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: 0; min-height: 0; font-size: .8125rem; font-weight: 600; line-height: 1.15; text-align: center;
+    }
+    .fader.on { --cap: var(--live); --mark: var(--live-text); --rim: var(--live-text); }
     .fader > span:first-child { display: grid; align-items: end; min-height: 3.45em; }
     .fader output { font-variant-numeric: tabular-nums; }
     .rail { position: relative; flex: 1; width: 100%; min-height: 0; container-type: size; }
     .rail input[type=range] { position: absolute; top: 50%; left: 50%; width: 100cqh; transform: translate(-50%, -50%) rotate(-90deg); -webkit-appearance: none; appearance: none; background: none; touch-action: none; cursor: pointer; }
-    .fader input::-webkit-slider-runnable-track { height: .5rem; border-radius: 4px; background: linear-gradient(90deg, var(--text) calc(var(--v) * 100%), var(--line) 0); }
-    .fader input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.5rem; height: 2.5rem; margin-top: -1rem; border: 2px solid var(--edge); border-radius: 6px; background: linear-gradient(90deg, transparent 45%, var(--text) 45% 55%, transparent 55%) var(--surface); }
-    .fader.on input::-webkit-slider-thumb { border-color: var(--live-text); background: linear-gradient(90deg, transparent 45%, var(--live-text) 45% 55%, transparent 55%) var(--live); }
-    .fader.main { width: 5.25rem; margin-left: .5rem; padding-left: .5rem; border-left: 2px solid var(--edge); font-size: var(--s); font-weight: 700; }
-    .fader.main input::-webkit-slider-runnable-track { height: .75rem; border-radius: 6px; }
-    .fader.main input::-webkit-slider-thumb { width: 2rem; height: 3rem; margin-top: -1.125rem; border-color: var(--cur); background: linear-gradient(90deg, transparent 46%, var(--cur-text) 46% 54%, transparent 54%) var(--cur); }
+    .fader.main { --rail: .75rem; --cap-w: 2rem; --cap-h: 3rem; --cap: var(--cur); --mark: var(--cur-text); --rim: var(--cur); width: 5.25rem; margin-left: .5rem; padding-left: .5rem; border-left: 2px solid var(--edge); font-size: var(--s); font-weight: 700; }
+    /* Chrome et Safari, puis Firefox : une règle qui mêle les deux noms serait ignorée partout. */
+    .fader input { --fill: linear-gradient(90deg, var(--text) calc(var(--v) * 100%), var(--line) 0); --face: linear-gradient(90deg, transparent 45%, var(--mark) 45% 55%, transparent 55%) var(--cap); }
+    .fader input::-webkit-slider-runnable-track { height: var(--rail); border-radius: 6px; background: var(--fill); }
+    .fader input::-moz-range-track { height: var(--rail); border-radius: 6px; background: var(--fill); }
+    .fader input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: var(--cap-w); height: var(--cap-h); margin-top: calc((var(--rail) - var(--cap-h)) / 2); border: 2px solid var(--rim); border-radius: 6px; background: var(--face); }
+    .fader input::-moz-range-thumb { box-sizing: border-box; width: var(--cap-w); height: var(--cap-h); border: 2px solid var(--rim); border-radius: 6px; background: var(--face); }
     .mixing .group.scene .sounds { grid-template-columns: repeat(auto-fill, minmax(max(12rem, (100% - 1.8rem) / 4), 1fr)); }
 
     /* Commandes : tous les boutons ont la même hauteur */
@@ -161,7 +166,7 @@
     .transport .next { flex: 0 1 26rem; min-width: 0; justify-content: space-between; text-align: left; }
     .next:not(:disabled) { background: var(--next); border-color: var(--next); color: var(--next-text); }
     .next > span { min-width: 0; font-weight: 400; font-size: var(--s); }
-    .next .to { display: block; font-size: var(--m); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .next .to { display: block; line-height: 1.35; font-size: var(--m); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .transport .finish { border-color: var(--text); font-weight: 700; }
 
     /* Réglages et modification */
