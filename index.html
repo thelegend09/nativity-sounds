@@ -561,6 +561,37 @@
       return blob;
     }
 
+    // Effet décodé en mémoire : part aussitôt, une seule fois. Avec un <audio>, remettre à zéro
+    // juste avant de jouer fait bégayer le début sur iPad.
+    class Clip extends EventTarget {
+      constructor(buffer, output) {
+        super();
+        Object.assign(this, { buffer, output, node: null });
+      }
+      get duration() { return this.buffer.duration; }
+      get currentTime() { return this.node ? ctx.currentTime - this.since : 0; }
+      play() {
+        this.pause();
+        const node = new AudioBufferSourceNode(ctx, { buffer: this.buffer });
+        node.onended = () => {
+          if (this.node !== node) return;
+          this.pause();
+          this.dispatchEvent(new Event('ended'));
+        };
+        node.connect(this.output);
+        node.start();
+        this.node = node;
+        this.since = ctx.currentTime;
+        this.timer = setInterval(() => this.dispatchEvent(new Event('timeupdate')), 250);
+      }
+      pause() {
+        const node = this.node;
+        this.node = null;
+        clearInterval(this.timer);
+        node?.stop();
+      }
+    }
+
     const GROUPS = { gens: 'Personnages et anges', animaux: 'Animaux', portes: 'Portes', evenements: 'Événements' };
 
     function regie() {
@@ -597,29 +628,42 @@
         },
 
         async load(t) {
-          const a = new Audio();
-          a.preload = 'auto';
-          a.loop = t.loop;
-          a.addEventListener('loadedmetadata', () => { t.duration = a.duration; });
-          a.addEventListener('timeupdate', () => { t.remaining = a.duration - a.currentTime; });
-          a.addEventListener('ended', () => { t.playing = false; });
-          a.addEventListener('error', () => { t.error = true; t.ready = false; t.playing = false; });
-          audios.set(t.src, a);
           if (LOCAL) {
+            const a = this.listen(t, new Audio());
             a.addEventListener('canplaythrough', () => { t.ready = true; }, { once: true });
             a.src = t.src;
             return;
           }
           try {
-            a.src = URL.createObjectURL(await loadBlob(t.src));
+            const blob = await loadBlob(t.src);
             const gain = new GainNode(ctx, { gain: 0 });
-            ctx.createMediaElementSource(a).connect(gain).connect(buses[t.kind]);
+            gain.connect(buses[t.kind]);
             gains.set(t.src, gain);
+            if (t.kind === 'effet') {
+              const clip = this.listen(t, new Clip(await ctx.decodeAudioData(await blob.arrayBuffer()), gain));
+              t.duration = clip.duration;
+            } else {
+              const a = this.listen(t, new Audio());
+              a.src = URL.createObjectURL(blob);
+              ctx.createMediaElementSource(a).connect(gain);
+            }
             t.ready = true;
           } catch (err) {
             console.error(err);
             t.error = true;
           }
+        },
+        listen(t, a) {
+          if (a instanceof Audio) {
+            a.preload = 'auto';
+            a.loop = t.loop;
+            a.addEventListener('loadedmetadata', () => { t.duration = a.duration; });
+            a.addEventListener('error', () => { t.error = true; t.ready = false; t.playing = false; });
+          }
+          a.addEventListener('timeupdate', () => { t.remaining = a.duration - a.currentTime; });
+          a.addEventListener('ended', () => { t.playing = false; });
+          audios.set(t.src, a);
+          return a;
         },
         retry() {
           this.missing.forEach(t => { t.error = false; this.load(t); });
@@ -771,9 +815,11 @@
           const a = audios.get(t.src);
           t.playing = true;
           t.played = true;
-          // Une ambiance déjà en cours continue sans repartir du début.
-          if (!t.loop) { a.currentTime = 0; t.remaining = t.duration; }
+          if (!t.loop) t.remaining = t.duration;
           this.ramp(t, level, t.kind === 'ambiance' ? FADE : 10);
+          if (a instanceof Clip) return a.play();
+          // Une ambiance déjà en cours continue ; une musique relancée pendant son fondu repart du début.
+          if (!t.loop && a.currentTime && !a.ended) a.currentTime = 0;
           if (a.paused) a.play().catch(err => { console.error(t.src, err); t.playing = false; t.played = false; });
         },
         stop(t, ms = t.kind === 'effet' ? 200 : FADE) {
@@ -783,7 +829,7 @@
           timers.set(t.src, setTimeout(() => {
             const a = audios.get(t.src);
             a.pause();
-            a.currentTime = 0;
+            if (a instanceof Audio) a.currentTime = 0;
           }, LOCAL ? 0 : ms + 50));
         },
         stopAll() { this.tracks.filter(t => t.playing).forEach(t => this.stop(t, 300)); },
