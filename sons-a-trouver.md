@@ -14,7 +14,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `sabots-marche.mp3` | ambiance | 2:58 | [Foley Horse Hooves Walking](https://pixabay.com/sound-effects/nature-r26-18-foley-horse-hooves-walking-17029/) |
 | `reve.mp3` | ambiance | 2:22 | « Dream », apalonbeats, Pixabay n° 633759 |
 | `fanfare.mp3` | effet | 0:08 | [Medieval Fanfare](https://pixabay.com/sound-effects/musical-medieval-fanfare-6826/) |
-| `porte-frappe.mp3` | effet | 0:08 | [Knocking on Door](https://pixabay.com/sound-effects/household-knocking-on-door-6022/) |
+| `porte-frappe.mp3` | effet | 0:02 | [Knocking on Door](https://pixabay.com/sound-effects/household-knocking-on-door-6022/) (première séquence seulement) |
 | `porte-frappe-2.mp3` | effet | 0:03 | [Knock on door sound effect](https://pixabay.com/sound-effects/household-knock-on-door-sound-effect-504620/) |
 | `porte-grince.mp3` | effet | 0:03 | [Door Creak](https://pixabay.com/sound-effects/household-door-creak-38423/) |
 | `boeuf.mp3` | effet | 0:02 | [Cow Moo](https://pixabay.com/sound-effects/nature-cow-moo-122255/) |
@@ -24,6 +24,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `flute-berger.mp3` | musique | 0:28 | [Shepherd's Flute](https://pixabay.com/sound-effects/shepherd39s-flute-103937/) |
 | `berceuse.mp3` | musique | 1:59 | [Christmas Lullaby](https://pixabay.com/music/instrumental-christmas-lullaby-582292/) |
 | `musique-temple.mp3` | ambiance | 2:07 | Psaume 150, tiré de la vidéo « What Did the Levites Sound Like? I Asked AI to Recreate Temple Music » (licence à vérifier) |
+| `encens.mp3` | effet | 0:10 | Montage : [Metal Clink](https://pixabay.com/sound-effects/film-special-effects-metal-clink-415813/), [eau sur des pierres chaudes](https://pixabay.com/sound-effects/household-steam-sauna-water-on-hot-rocks-sizzle-long-view-farm-ma-jan-98-26111/) et [braises](https://pixabay.com/sound-effects/household-burning-cigarette-02-27081/) |
 | `village.mp3` | ambiance | 2:36 | [Early Morning Sound in Village](https://pixabay.com/sound-effects/nature-early-morning-sound-in-village-345750/) |
 | `egypte.mp3` | ambiance | 2:29 | « Egypt, Egyptian Desert Music », krasnoshchok, Pixabay n° 511853 (silence final coupé) |
 | `course.mp3` | ambiance | 0:09 | [Group running on dirt](https://pixabay.com/sound-effects/film-special-effects-group-running-on-dirt-96827/) |
