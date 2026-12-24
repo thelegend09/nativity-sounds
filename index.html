@@ -129,8 +129,6 @@
     .sound[data-state=loading] { background: none; border-color: var(--line); color: var(--muted); }
     .sound[data-state=missing] { background: none; border: 2px dashed var(--text); color: var(--text); }
     .sound[data-state=missing] .meta { color: inherit; font-weight: 600; }
-    .sound[data-state=chosen] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-    .sound[data-state=unchosen] { border-color: var(--line); }
 
     .bar { position: absolute; inset: auto 0 0; height: 6px; }
     .bar i { display: block; height: 100%; background: var(--live-text); transform-origin: left; transition: transform .25s linear; }
@@ -151,7 +149,6 @@
     /* Réglages et modification */
     .panel { margin-top: 1.5rem; }
     .panel h2 { margin-bottom: .25rem; }
-    .mix { margin-top: .6rem; }
     .slider { display: grid; grid-template-columns: 11rem minmax(0, 24rem) 3.5rem; align-items: center; gap: 1rem; min-height: 3rem; }
     .slider output { font-variant-numeric: tabular-nums; text-align: right; }
     input[type=range] { width: 100%; height: 3rem; margin: 0; accent-color: var(--text); }
@@ -164,11 +161,16 @@
     .row label { flex: 1 1 100%; }
     .row .delete { margin-left: auto; }
     .panels { display: flex; flex-wrap: wrap; gap: 0 4rem; }
-    .tabs { margin-top: 1.5rem; }
     .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr)); gap: 0 2rem; }
     .level { display: flex; align-items: center; gap: .75rem; }
     .level > button { flex: none; display: grid; place-items: center; width: 3rem; padding: 0; border: 0; background: none; }
     .level .slider { flex: 1; min-width: 0; grid-template-columns: 9.5rem minmax(0, 1fr) 2rem; gap: .75rem; }
+    .edit-list .level { max-width: 50rem; border-top: 1px solid var(--line); padding-block: .25rem; }
+    .edit-list .slider { grid-template-columns: 13rem minmax(0, 1fr) 3.25rem; }
+    .level > .remove { width: auto; padding: .5rem 1rem; background: var(--surface); border: 2px solid var(--edge); }
+    .edit-list p { color: var(--muted); }
+    .add-sounds { display: flex; align-items: center; gap: .5rem; margin-top: 1.1rem; }
+    .edit-list .add-sounds { margin-top: .6rem; }
     .choice button { display: flex; align-items: center; gap: .5rem; }
     .choice button[aria-pressed=true] { border-color: var(--text); font-weight: 700; }
     .choice button[aria-pressed=false] .i { visibility: hidden; }
@@ -219,6 +221,9 @@
       .transport .next, .transport .finish { flex: 1; }
       .next .to { font-size: var(--s); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
       .slider { grid-template-columns: 7rem minmax(0, 1fr) 3.25rem; gap: .6rem; }
+      .edit-list .slider { grid-template: "name level" auto "range range" auto / minmax(0, 1fr) auto; gap: 0 .5rem; }
+      .edit-list .slider input { grid-area: range; }
+      .edit-list .slider output { grid-area: level; }
     }
     /* Téléphone couché */
     @media (max-height: 560px) {
@@ -239,14 +244,13 @@
     <symbol id="i-played" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
     <symbol id="i-loading" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></symbol>
     <symbol id="i-missing" viewBox="0 0 24 24"><path d="M12 3L2 20.500h20zM12 10v4.500M12 17.500v.01"/></symbol>
-    <symbol id="i-unchosen" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></symbol>
-    <symbol id="i-chosen" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 12.500l3 3 5.500-6.500"/></symbol>
     <symbol id="i-trans" viewBox="0 0 24 24"><path d="M5 4v7a4 4 0 0 0 4 4h10M15 11l4 4-4 4"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
     <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
 
   <div class="status" role="status" x-show="missing.length || readyCount < tracks.length">
@@ -277,7 +281,7 @@
   <header class="head">
     <div>
       <h1 x-text="title"></h1>
-      <p class="ref" x-show="!panel && !editing" x-text="subtitle"></p>
+      <p class="ref" x-show="!panel && (!editing || adding)" x-text="subtitle"></p>
       <p class="all-ready" x-show="!step && !panel && readyCount === tracks.length" x-cloak>
         <svg class="i" aria-hidden="true"><use href="#i-played"/></svg><span x-text="`Les ${tracks.length} sons sont prêts.`"></span>
       </p>
@@ -286,31 +290,51 @@
       <button class="phone" x-show="!panel" @click="show('steps')"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Étapes</button>
       <button x-show="!editing && !panel" @click="show('bank')"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>Tous les sons</button>
       <button x-show="!editing && !panel" @click="show('settings')"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</button>
-      <button x-show="editing && !panel" x-cloak @click="restore()">Revenir à la liste d’origine</button>
+      <button x-show="adding && !panel" x-cloak @click="adding = ''"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Annuler</button>
       <button x-show="panel" x-cloak @click="show('')"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span x-text="step ? 'Retour à l’étape' : 'Fermer'"></span></button>
     </div>
   </header>
 
   <main class="stage" x-ref="stage">
 
-    <template x-if="editing && step">
+    <template x-if="editing && !adding">
       <div>
-        <div class="row">
-          <label for="step-name">Nom de l’étape</label>
-          <input id="step-name" type="text" x-model="step.name" @change="persist()">
-        </div>
-        <div class="row">
-          <button :disabled="index === 0" @click="move(index, -1)">Monter</button>
-          <button :disabled="index === steps.length - 1" @click="move(index, 1)">Descendre</button>
-          <button class="delete" @click="remove(index)">Supprimer cette étape</button>
-        </div>
-        <div class="row choice tabs">
-          <template x-for="k in [['sounds', 'Sons à lancer'], ['loops', 'Ambiances']]" :key="k[0]">
-            <button :aria-pressed="editTab === k[0]" @click="editTab = k[0]">
-              <svg class="i" aria-hidden="true"><use href="#i-played"/></svg><span x-text="k[1]"></span>
-            </button>
-          </template>
-        </div>
+        <template x-if="step">
+          <div>
+            <div class="row">
+              <label for="step-name">Nom</label>
+              <input id="step-name" type="text" x-model="step.name" @change="persist()">
+            </div>
+            <template x-for="k in [['near', 'À lancer au bon moment', 'Aucun bouton dans cette étape.'], ['auto', 'Démarrent avec l’étape', 'Rien ne démarre tout seul.']]" :key="k[0]">
+              <section class="panel edit-list" :data-list="k[0]">
+                <h2 x-text="k[1]"></h2>
+                <p x-show="!soundsIn(k[0]).length" x-text="k[2]"></p>
+                <template x-for="t in soundsIn(k[0])" :key="t.src">
+                  <div class="level" :data-row="t.src">
+                    <button :disabled="!t.ready" :aria-label="`${t.playing ? 'Arrêter' : 'Écouter'} ${t.name}`" @click="toggle(t)"><svg class="i" aria-hidden="true"><use :href="t.playing ? '#i-playing' : '#i-idle'"/></svg></button>
+                    <label class="slider">
+                      <span x-text="`${emoji(t)} ${t.name}`.trim()"></span>
+                      <input type="range" min="0.05" max="1" step="0.05" :value="levelOf(step, t.src)" @input="setLevel(t, $el.valueAsNumber)" @change="persist()" @pointerup="$el.blur()">
+                      <output x-text="percent(levelOf(step, t.src))"></output>
+                    </label>
+                    <button class="remove" :aria-label="`Retirer ${t.name}`" @click="removeSound(k[0], t)">Retirer</button>
+                  </div>
+                </template>
+                <button class="add-sounds" @click="adding = k[0]; $refs.stage.scrollTop = 0"><svg class="i" aria-hidden="true"><use href="#i-add"/></svg>Ajouter un son</button>
+              </section>
+            </template>
+          </div>
+        </template>
+        <section class="panel">
+          <h2>Place dans le déroulement</h2>
+          <div class="row">
+            <button :disabled="index < 1" @click="move(index, -1)">Monter</button>
+            <button :disabled="index >= steps.length - 1" @click="move(index, 1)">Descendre</button>
+            <button @click="addStep(true)">Nouvelle sous-étape après</button>
+            <button @click="addStep(false)">Nouvelle scène après</button>
+            <button class="delete" x-show="step" @click="remove(index)">Supprimer cette étape</button>
+          </div>
+        </section>
       </div>
     </template>
 
@@ -319,44 +343,32 @@
         <h2 x-text="g.title"></h2>
         <div class="sounds">
           <template x-for="t in g.tracks" :key="t.src">
-            <button class="sound" :data-src="t.src" :data-state="state(t)" :disabled="!t.ready && !choosing(t)"
-                    :aria-pressed="choosing(t) ? state(t) === 'chosen' : t.playing" @click="tap(t)">
+            <button class="sound" :data-src="t.src" :data-state="state(t)" :disabled="!t.ready && !editing"
+                    :aria-pressed="editing ? null : t.playing" @click="tap(t)">
               <span class="emblem" aria-hidden="true">
                 <span x-text="emoji(t)"></span><svg class="i" x-show="!emoji(t)"><use :href="t.loop ? '#i-loop' : '#i-note'"/></svg>
               </span>
               <span class="name" x-text="t.name"></span>
               <svg class="i state" aria-hidden="true"><use :href="'#i-' + state(t)"/></svg>
               <span class="meta" x-text="meta(t)"></span>
-              <span class="bar" x-show="t.playing && !t.loop && !choosing(t)"><i :style="progress(t)"></i></span>
+              <span class="bar" x-show="t.playing && !t.loop && !editing"><i :style="progress(t)"></i></span>
             </button>
           </template>
         </div>
-
-        <template x-if="g.mix">
-          <div class="mix">
-            <template x-for="t in playingAmbiances" :key="t.src">
-              <label class="slider">
-                <span x-text="t.name"></span>
-                <input type="range" min="0.05" max="1" step="0.05" x-model.number="t.level" @input="ramp(t, t.level, 50)" @pointerup="$el.blur()">
-                <output x-text="percent(t.level)"></output>
-              </label>
-            </template>
-            <div class="row">
-              <button :disabled="!Object.keys(step?.amb ?? {}).length" @click="playLoops(step)">Faire jouer le mélange de l’étape</button>
-              <button :disabled="!playingAmbiances.length" @click="replaceMix()">Remplacer par ce qui joue</button>
-            </div>
-            <form class="row" @submit.prevent="addScene()">
-              <label for="new-name">Nouvelle étape avec les ambiances qui jouent</label>
-              <input id="new-name" type="text" x-model="newName" placeholder="Nom de la nouvelle étape">
-              <button type="submit" :disabled="!newName.trim() || !playingAmbiances.length">Ajouter l’étape</button>
-            </form>
-          </div>
-        </template>
       </section>
     </template>
 
+    <button class="add-sounds" x-show="step && !panel && !editing" x-cloak @click="edit()"><svg class="i" aria-hidden="true"><use href="#i-add"/></svg>Ajouter ou retirer des sons</button>
+
     <template x-if="panel === 'settings'">
       <div>
+        <section class="panel">
+          <h2>Déroulement</h2>
+          <div class="row">
+            <button @click="edit()">Modifier les étapes</button>
+            <button @click="restore()">Revenir à la liste d’origine</button>
+          </div>
+        </section>
         <section class="panel">
           <h2>Volume général</h2>
           <template x-for="k in [['ambiance', 'Ambiances'], ['effet', 'Effets'], ['musique', 'Musique']]" :key="k[0]">
@@ -398,10 +410,6 @@
               </button>
             </template>
           </div>
-        </section>
-        <section class="panel">
-          <h2>Déroulement</h2>
-          <div class="row"><button @click="edit()">Modifier les étapes</button></div>
         </section>
         </div>
       </div>
@@ -452,6 +460,7 @@
       { kind: 'effet', group: 'evenements', emoji: '✨', name: 'Étoile', src: 'etoile.mp3', vol: 81 },
       { kind: 'effet', group: 'evenements', emoji: '🎺', name: 'Fanfare', src: 'fanfare.mp3', vol: 67 },
       { kind: 'effet', group: 'gens', emoji: '👑', name: 'Hérode', src: 'herod.mp3', vol: 58 },
+      { kind: 'effet', group: 'gens', emoji: '😡', name: 'Hérode en colère', src: 'herode-colere.mp3', vol: 56 },
       { kind: 'effet', group: 'evenements', emoji: '⚰️', name: 'Hérode est mort', src: 'herode-est-mort.mp3', vol: 74 },
       { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Archélaüs est roi', src: 'archelaus.mp3', vol: 70 },
       { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 1', src: 'porte-frappe.mp3', vol: 75 },
@@ -512,11 +521,13 @@
         { name: 'Les mages chez Hérode', ref: 'Matthieu 2.1-8', amb: { 'palais-murmures.mp3': .8 }, near: ['fanfare.mp3', 'herod.mp3'] },
         { name: 'La caravane repart', trans: true, amb: { 'pas-sable.mp3': .7, 'clochettes-caravane.mp3': .7 }, near: ['etoile.mp3', 'camel-sound.mp3'] },
         { name: 'Les mages chez Jésus', ref: 'Matthieu 2.9-12', amb: { 'village.mp3': .6 }, near: ['etoile.mp3', 'porte-frappe.mp3', 'baby-babble.mp3', 'camel-sound.mp3'] },
-        { name: 'Les mages rentrent chez eux', trans: true, amb: { 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['camel-sound.mp3', FIN] },
+        { name: 'Les mages avertis en rêve', trans: true, ref: 'Matthieu 2.12', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE] },
+        { name: 'Les mages rentrent chez eux', trans: true, amb: { 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['camel-sound.mp3'] },
+        { name: 'Hérode est en colère', trans: true, ref: 'Matthieu 2.16', amb: { 'palais-murmures.mp3': .5 }, near: ['herode-colere.mp3', 'herod.mp3', FIN] },
       ],
       'L’Égypte et Nazareth': [
         { name: 'L’ange avertit Joseph', ref: 'Matthieu 2.13', amb: { 'nuit-grillons.mp3': .7 }, near: ['reve.mp3', ANGE] },
-        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'egypte.mp3': .7, 'nuit-grillons.mp3': .4, 'desert_wind.mp3': .5, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
+        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'egypte.mp3': .7, 'desert_wind.mp3': .5, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
         { name: 'En Égypte', ref: 'Matthieu 2.15-20', amb: { 'egypte.mp3': .7 }, near: ['herode-est-mort.mp3', 'reve.mp3', ANGE] },
         { name: 'Sur la route du retour', trans: true, ref: 'Matthieu 2.21-22', amb: { 'desert_wind.mp3': .5, 'pas-sable.mp3': .6 }, near: ['archelaus.mp3', 'reve.mp3', 'donkey.mp3'] },
         { name: 'La famille s’installe à Nazareth', ref: 'Matthieu 2.23', amb: { 'village.mp3': .7 }, near: ['baby-babble.mp3', FIN] },
@@ -600,7 +611,8 @@
         steps: defaultSteps(),
         index: -1,
         liveId: null, // étape du spectacle, retrouvée en quittant la modification
-        editing: false, editTab: 'sounds', newName: '',
+        editing: false,
+        adding: '', // liste où ajouter un son : 'near' (à lancer) ou 'auto' (démarrent avec l'étape)
         panel: '', // '', 'bank', 'settings', ou 'steps' (téléphone)
         theme: document.documentElement.dataset.theme,
         copied: false,
@@ -687,12 +699,14 @@
         },
         get readyCount() { return this.tracks.filter(t => t.ready).length; },
         get title() {
+          if (this.adding) return 'Choisir un son à ajouter';
           if (this.editing) return this.step ? 'Modifier l’étape' : 'Aucune étape';
           if (this.panel === 'bank') return 'Tous les sons';
           if (this.panel === 'settings') return 'Réglages';
           return this.step ? (this.number(this.index) && `${this.number(this.index)}. `) + this.step.name : 'Prêt à commencer';
         },
         get subtitle() {
+          if (this.adding) return this.adding === 'near' ? 'Il aura son bouton à lancer au bon moment.' : 'Il démarrera tout seul avec l’étape.';
           if (!this.step) return `Touchez Suivant pour lancer « ${this.steps[0]?.name} ».`;
           return this.step.ref || (this.step.trans ? 'Transition' : '');
         },
@@ -700,11 +714,12 @@
           const ambiances = { title: 'Ambiances', tracks: this.ofKind('ambiance') };
           const effects = Object.entries(GROUPS).map(([group, title]) => ({ title, tracks: this.tracks.filter(t => t.group === group) }));
           const music = { title: 'Musique', tracks: this.ofKind('musique') };
-          if (this.editing) {
-            if (!this.step) return [];
-            if (this.editTab === 'loops') return [{ ...ambiances, mix: true, title: 'Faites jouer les ambiances voulues, puis enregistrez le mélange' }];
-            return [...effects, music];
+          if (this.adding) {
+            const has = this.soundsIn(this.adding);
+            const all = this.adding === 'near' ? [...effects, music, ambiances] : [ambiances, ...effects, music];
+            return all.map(g => ({ ...g, tracks: g.tracks.filter(t => !has.includes(t)) })).filter(g => g.tracks.length);
           }
+          if (this.editing) return [];
           if (this.panel === 'bank') return [...effects, ambiances, music];
           if (this.panel) return [];
           const { near, amb, play } = this.step ?? { near: [], amb: {}, play: [] };
@@ -726,16 +741,20 @@
             { title: 'Toutes les musiques', tracks: this.ofKind('musique') },
           ].filter(g => g.tracks.length);
         },
-        get playingAmbiances() { return this.ofKind('ambiance').filter(t => t.playing); },
         track(src) { return this.tracks.find(t => t.src === src); },
         ofKind(kind) { return this.tracks.filter(t => t.kind === kind); },
         number(i) {
           const s = this.steps[i];
           return s.trans || s.plain ? '' : this.steps.slice(0, i + 1).filter(x => !x.trans && !x.plain).length;
         },
-        choosing(t) { return this.editing && t.kind !== 'ambiance'; },
+        soundsIn(list) {
+          const { near, amb, play } = this.step;
+          return (list === 'near' ? near : [...Object.keys(amb), ...play]).map(src => this.track(src));
+        },
+        // Volume du son dans cette étape, en plus de son volume général.
+        levelOf(s, src) { return s?.amb[src] ?? s?.levels?.[src] ?? 1; },
         state(t) {
-          if (this.choosing(t)) return this.step?.near.includes(t.src) ? 'chosen' : 'unchosen';
+          if (this.adding) return 'add';
           if (t.error) return 'missing';
           if (!t.ready) return 'loading';
           return t.playing ? 'playing' : t.played ? 'played' : 'idle';
@@ -743,7 +762,7 @@
         meta(t) {
           if (t.error) return 'Fichier introuvable';
           if (!t.ready) return 'Chargement…';
-          if (this.choosing(t)) return this.clock(t.duration);
+          if (this.editing) return this.clock(t.duration);
           if (t.playing) return t.loop ? 'Joue en boucle' : `Reste ${this.clock(Math.ceil(t.remaining))}`;
           if (t.loop) return t.played ? 'Arrêtée' : 'En boucle';
           return this.clock(t.duration) + (t.played ? ', joué' : '');
@@ -786,7 +805,7 @@
             if (t.playing && !t.loop && !s.play.includes(t.src)) this.stop(t);
           });
           this.playLoops(s);
-          for (const src of s.play) this.start(this.track(src));
+          for (const src of s.play) this.start(this.track(src), this.levelOf(s, src));
           this.revealStep();
         },
         playLoops(s) {
@@ -808,12 +827,25 @@
 
         // Sons
         tap(t) {
-          if (this.choosing(t)) {
-            const near = this.step.near;
-            near.includes(t.src) ? near.splice(near.indexOf(t.src), 1) : near.push(t.src);
-            return this.persist();
-          }
-          t.playing ? this.stop(t) : this.start(t, this.step?.amb[t.src] ?? 1);
+          if (!this.adding) return this.toggle(t);
+          if (this.adding === 'near') this.step.near.push(t.src);
+          else if (t.kind === 'ambiance') this.step.amb[t.src] = .7;
+          else this.step.play.push(t.src);
+          this.adding = '';
+          this.persist();
+        },
+        toggle(t) { t.playing ? this.stop(t) : this.start(t, this.levelOf(this.step, t.src)); },
+        removeSound(list, t) {
+          const { near, amb, play } = this.step;
+          if (list === 'auto' && t.src in amb) delete amb[t.src];
+          else { const from = list === 'near' ? near : play; from.splice(from.indexOf(t.src), 1); }
+          this.persist();
+        },
+        setLevel(t, level) {
+          if (t.src in this.step.amb) this.step.amb[t.src] = level;
+          else this.step.levels = { ...this.step.levels, [t.src]: level };
+          t.level = level;
+          this.setVol(t);
         },
         start(t, level = 1, fade = t.kind === 'ambiance' ? FADE : 10) {
           t.level = level;
@@ -896,11 +928,13 @@
         select(i) {
           this.index = i;
           this.panel = '';
+          this.adding = '';
           this.$refs.stage.scrollTop = 0;
           this.revealStep();
         },
         finishEdit() {
           this.editing = false;
+          this.adding = '';
           const live = this.steps.findIndex(s => s.id === this.liveId);
           // Étape du spectacle supprimée : rester sur celle affichée.
           if (live >= 0 || this.liveId === null) this.index = live;
@@ -908,20 +942,14 @@
           this.revealStep();
         },
         persist() { localStorage.setItem(STORE, JSON.stringify(this.steps)); },
-        mix() { return Object.fromEntries(this.ofKind('ambiance').filter(t => t.playing).map(t => [t.src, t.level])); },
-        addScene() {
+        addStep(trans) {
           const at = this.index + 1;
-          const act = (this.step ?? this.steps[0])?.act ?? 'Mes scènes';
+          const act = this.step?.act ?? 'Mes scènes';
           const id = Math.max(-1, ...this.steps.map(s => s.id)) + 1;
-          this.steps.splice(at, 0, { id, act, name: this.newName.trim(), ref: '', amb: this.mix(), play: [], near: [], trans: false, plain: false });
-          this.index = at;
-          this.liveId = id;
-          this.newName = '';
+          this.steps.splice(at, 0, { id, act, name: trans ? 'Nouvelle sous-étape' : 'Nouvelle scène', ref: '', amb: {}, play: [], near: [], trans, plain: false });
           this.persist();
-        },
-        replaceMix() {
-          this.step.amb = this.mix();
-          this.persist();
+          this.select(at);
+          this.$nextTick(() => document.getElementById('step-name').select());
         },
         move(i, d) {
           const j = i + d;
@@ -943,7 +971,7 @@
           localStorage.removeItem(STORE);
           this.steps = defaultSteps();
           this.liveId = null;
-          this.select(0);
+          this.select(-1);
         },
 
         async wake() {

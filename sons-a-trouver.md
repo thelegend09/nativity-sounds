@@ -32,6 +32,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `saut-temps.mp3` | effet | 0:04 | [Mystical Wind Chimes Transition FX](https://pixabay.com/sound-effects/film-special-effects-mystical-wind-chimes-transition-fx-6327/) |
 | `herode-est-mort.mp3` | effet | 0:02 | « dead sound », fourni par Olivier (source à noter) |
 | `archelaus.mp3` | effet | 0:08 | [Dun Dun Duuun](https://pixabay.com/sound-effects/musical-dun-dun-duuun-v01-105105/) |
+| `herode-colere.mp3` | effet | 0:03 | « Screaming man », u_xg7ssi08yr, Pixabay n° 389826 (silences coupés) |
 | `campagne.mp3` | ambiance | 2:12 | « Natural Chinese countryside sunny 6 », cliffordjohnson, Pixabay n° 415939 |
 | `oiseaux.mp3` | ambiance | 0:22 | « Relaxing bird ambience », virtual_vibes, Pixabay n° 383855 |
 | `footsteps.mp3` | ambiance | 0:50 | [walking-dirtroadforest](https://pixabay.com/sound-effects/nature-walking-dirtroadforest-27432/) |
