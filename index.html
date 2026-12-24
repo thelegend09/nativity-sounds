@@ -178,6 +178,12 @@
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
     .row label { flex: 1 1 100%; }
     .row .delete { margin-left: auto; }
+    .backup p { margin-top: .4rem; }
+    .backup textarea {
+      display: block; width: 100%; height: 6rem; margin-top: .4rem; padding: .6rem .75rem; resize: vertical;
+      font: 1rem/1.4 ui-monospace, Consolas, monospace; color: inherit; background: none; border: 2px solid currentColor; border-radius: .5rem;
+    }
+    .backup .error { font-weight: 700; }
     .panels { display: flex; flex-wrap: wrap; gap: 0 4rem; }
     .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr)); gap: 0 2rem; }
     .level { display: flex; align-items: center; gap: .75rem; }
@@ -419,6 +425,19 @@
             <button @click="restore()">Revenir à la liste d’origine</button>
           </div>
         </section>
+        <section class="panel backup">
+          <h2>Sauvegarde</h2>
+          <p>Copiez vos volumes et vos étapes, puis gardez ce texte dans une note ou envoyez-le à un autre appareil.</p>
+          <div class="row">
+            <button @click="copySettings()" x-text="copied ? 'Réglages copiés' : 'Copier mes réglages'"></button>
+          </div>
+          <div class="row"><label for="import">Pour les remettre, collez le texte ici :</label></div>
+          <textarea id="import" x-model="importText" @input="importNote = ''" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="row">
+            <button :disabled="!importText.trim()" @click="importSettings()">Importer ces réglages</button>
+          </div>
+          <p role="status" :class="{ error: importFailed }" x-text="importNote"></p>
+        </section>
         <section class="panel">
           <h2>Volume général</h2>
           <template x-for="k in [['ambiance', 'Ambiances'], ['effet', 'Effets'], ['musique', 'Musique']]" :key="k[0]">
@@ -447,7 +466,6 @@
           </section>
         </template>
         <div class="row">
-          <button @click="copySettings()" x-text="copied ? 'Réglages copiés' : 'Copier mes réglages'"></button>
           <button @click="resetVolumes()">Revenir aux volumes de départ</button>
         </div>
         <div class="panels">
@@ -622,6 +640,19 @@
     const KINDS = ['ambiance', 'effet', 'musique'];
     // main : volume principal, après tout le reste (musique comprise).
     const FLAT = { ambiance: 1, effet: 1, musique: 1, main: 1 };
+    const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const areLevels = (v, max) => isObject(v) && Object.values(v).every(n => typeof n === 'number' && n >= 0 && n <= max);
+    const areSources = v => Array.isArray(v) && v.every(src => typeof src === 'string');
+    const isStep = s => isObject(s) && typeof s.name === 'string' && areLevels(s.amb, 1.5) && areSources(s.play) && areSources(s.near);
+    // Texte de « Copier mes réglages ». Les copies faites avant le mixage n'ont pas « mixage ».
+    function readSettings(text) {
+      const { volumes, mixage = {}, etapes } = JSON.parse(text);
+      const valid = isObject(volumes) && areLevels(volumes.kinds, 1.5) && areLevels(volumes.sounds, 100)
+        && isObject(mixage) && Object.values(mixage).every(v => areLevels(v, 1.5))
+        && (etapes === null || (Array.isArray(etapes) && etapes.every(isStep)));
+      if (!valid) throw new Error('Réglages incomplets ou invalides');
+      return { volumes, mixage, etapes: etapes?.map((s, id) => ({ ...s, id })) };
+    }
     // Volume de 0 à 100, un demi-décibel par point : 70 = le fichier tel quel, 100 = +15 dB, 0 = muet.
     const gainOf = t => t.vol ? 10 ** ((t.vol - 70) / 40) : 0;
 
@@ -695,30 +726,19 @@
         panel: '', // '', 'bank', 'settings', ou 'steps' (téléphone)
         theme: document.documentElement.dataset.theme,
         copied: false,
+        importText: '',
+        importNote: '',
+        importFailed: false,
         volumes: { ...FLAT },
         mixing: false,
         // Volumes réglés par étape : { étape: { son: volume } }. À part des étapes, pour que régler un volume
         // n'empêche pas ce navigateur de recevoir les nouvelles étapes publiées.
-        mix: JSON.parse(localStorage.getItem(MIX) ?? '{}'),
+        mix: {},
         // played : déjà lancé dans cette étape.
         tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, played: false, level: .7, duration: 0, remaining: 0 })),
 
         init() {
-          const saved = localStorage.getItem(STORE);
-          // footsteps-2.mp3 n'existe plus : les étapes déjà enregistrées passent à footsteps.mp3.
-          if (saved) {
-            this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
-            this.steps.forEach(s => { s.key ??= s.name; });
-            // Un son retiré du site ne doit pas bloquer une étape enregistrée.
-            for (const s of this.steps) {
-              s.amb = Object.fromEntries(Object.entries(s.amb).filter(([src]) => this.track(src)));
-              s.play = s.play.filter(src => this.track(src));
-              s.near = s.near.filter(src => this.track(src));
-            }
-          }
-          const volumes = JSON.parse(localStorage.getItem(VOLUMES) ?? '{}');
-          Object.assign(this.volumes, volumes.kinds);
-          this.tracks.forEach(t => { t.vol = volumes.sounds?.[t.src] ?? t.vol; });
+          this.loadSaved();
           if (!LOCAL) {
             setupAudio();
             // iPad : joue même en mode silencieux.
@@ -730,6 +750,25 @@
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && this.index >= 0) this.wake();
           });
+        },
+        loadSaved() {
+          const saved = localStorage.getItem(STORE);
+          this.steps = defaultSteps();
+          // footsteps-2.mp3 n'existe plus : les étapes déjà enregistrées passent à footsteps.mp3.
+          if (saved) {
+            this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
+            this.steps.forEach(s => { s.key ??= s.name; });
+            // Un son retiré du site ne doit pas bloquer une étape enregistrée.
+            for (const s of this.steps) {
+              s.amb = Object.fromEntries(Object.entries(s.amb).filter(([src]) => this.track(src)));
+              s.play = s.play.filter(src => this.track(src));
+              s.near = s.near.filter(src => this.track(src));
+            }
+          }
+          this.mix = JSON.parse(localStorage.getItem(MIX) ?? '{}');
+          const volumes = JSON.parse(localStorage.getItem(VOLUMES) ?? '{}');
+          this.volumes = { ...FLAT, ...volumes.kinds };
+          this.tracks.forEach((t, i) => { t.vol = volumes.sounds?.[t.src] ?? TRACKS[i].vol; });
         },
 
         async load(t) {
@@ -904,7 +943,7 @@
         },
         key(e) {
           if (e.key === 'Escape') return this.stopAll();
-          if (e.target.closest('input')) return;
+          if (e.target.closest('input, textarea')) return;
           if (this.editing || e.repeat) return;
           if (e.key === ' ' && e.target.closest('button')) return;
           const d = { ' ': 1, ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
@@ -997,6 +1036,29 @@
           } catch {
             prompt('Copiez ce texte :', text);
           }
+        },
+        importSettings() {
+          let settings;
+          try {
+            settings = readSettings(this.importText);
+          } catch (err) {
+            console.warn(err);
+            this.importFailed = true;
+            this.importNote = 'Ce texte n’est pas une copie complète des réglages. Rien n’a été changé.';
+            return;
+          }
+          if (!confirm('Remplacer les volumes et les étapes de cet appareil ? Les sons en cours vont s’arrêter.')) return;
+          this.stopAll();
+          localStorage.setItem(VOLUMES, JSON.stringify(settings.volumes));
+          localStorage.setItem(MIX, JSON.stringify(settings.mixage));
+          if (settings.etapes) localStorage.setItem(STORE, JSON.stringify(settings.etapes));
+          else localStorage.removeItem(STORE);
+          this.index = -1;
+          this.loadSaved();
+          Object.keys(FLAT).forEach(bus => this.setBus(bus));
+          this.importText = '';
+          this.importFailed = false;
+          this.importNote = 'Réglages importés.';
         },
         resetVolumes() {
           if (!confirm('Effacer vos réglages de volume, y compris le mixage de chaque étape ?')) return;
