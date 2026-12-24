@@ -24,6 +24,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `flute-berger.mp3` | musique | 0:28 | [Shepherd's Flute](https://pixabay.com/sound-effects/shepherd39s-flute-103937/) |
 | `berceuse.mp3` | musique | 1:59 | [Christmas Lullaby](https://pixabay.com/music/instrumental-christmas-lullaby-582292/) |
 | `temple.mp3` | ambiance | 1:24 | Montage avec écho de salle : [Murmur](https://pixabay.com/sound-effects/people-murmur-27730/) et l'ancien `footsteps.mp3` (dans git) |
+| `musique-temple.mp3` | ambiance | 2:07 | Psaume 150, tiré de la vidéo « What Did the Levites Sound Like? I Asked AI to Recreate Temple Music » (licence à vérifier) |
 | `village.mp3` | ambiance | 2:36 | [Early Morning Sound in Village](https://pixabay.com/sound-effects/nature-early-morning-sound-in-village-345750/) |
 | `egypte.mp3` | ambiance | 2:29 | « Egypt, Egyptian Desert Music », krasnoshchok, Pixabay n° 511853 (silence final coupé) |
 | `course.mp3` | ambiance | 0:09 | [Group running on dirt](https://pixabay.com/sound-effects/film-special-effects-group-running-on-dirt-96827/) |
@@ -37,6 +38,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `footsteps.mp3` | ambiance | 0:50 | [walking-dirtroadforest](https://pixabay.com/sound-effects/nature-walking-dirtroadforest-27432/) |
 | `surprise.mp3` | effet | 0:01 | [Gasp](https://pixabay.com/sound-effects/people-gasp-7063/) |
 | `swoosh-gab.mp3` | effet | 0:01 | « angelic woosh », fourni par Olivier (source à noter) |
+| `camel-sound.mp3` | effet | 0:20 | « Camel Sounds », ProSounds, fourni par Olivier (licence à vérifier) |
 
 Les fichiers de plus de 1 Mo ont été réencodés à 128 kbit/s.
 
