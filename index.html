@@ -428,7 +428,6 @@
     // cuts : sons arrêtés quand celui-ci démarre.
     // group : rangement des effets dans « Tous les sons » (voir GROUPS).
     const TRACKS = [
-      { kind: 'ambiance', name: 'Temple', src: 'temple.mp3', vol: 65 },
       { kind: 'ambiance', name: 'Musique du temple', src: 'musique-temple.mp3', vol: 47 },
       { kind: 'ambiance', name: 'Village calme', src: 'village.mp3', vol: 71 },
       { kind: 'ambiance', name: 'Campagne', src: 'campagne.mp3', vol: 79 },
@@ -483,7 +482,7 @@
         { name: 'Avant le spectacle', plain: true, play: ['avant-spectacle.mp3'] },
       ],
       'Les annonces': [
-        { name: 'Zacharie au temple', ref: 'Luc 1.5-25', amb: { 'temple.mp3': .8, 'musique-temple.mp3': .4 }, near: [ANGE] },
+        { name: 'Zacharie au temple', ref: 'Luc 1.5-25', amb: { 'musique-temple.mp3': .4 }, near: [ANGE] },
         { name: 'Six mois plus tard', trans: true, play: [TEMPS] },
         { name: 'L’ange visite Marie', ref: 'Luc 1.26-38', amb: { 'village.mp3': .7 }, near: [ANGE, 'angelic_choir.mp3'] },
         { name: 'Marie part chez Élisabeth', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 } },
@@ -504,7 +503,7 @@
         { name: 'Les bergers courent', trans: true, amb: { 'nuit-grillons.mp3': .5, 'course.mp3': 1 } },
         { name: 'Les bergers à la crèche', ref: 'Luc 2.15-20', amb: { 'etable.mp3': .6, 'nuit-grillons.mp3': .4 }, near: ['sheep.mp3', 'baby-babble.mp3'] },
         { name: 'Quarante jours plus tard, vers Jérusalem', trans: true, amb: { 'footsteps.mp3': .8, 'sabots-marche.mp3': .7 }, play: [TEMPS] },
-        { name: 'Siméon et Anne au temple', ref: 'Luc 2.21-38', amb: { 'temple.mp3': .8, 'musique-temple.mp3': .4, 'palais-murmures.mp3': .3 }, near: ['baby-babble.mp3', FIN] },
+        { name: 'Siméon et Anne au temple', ref: 'Luc 2.21-38', amb: { 'musique-temple.mp3': .4, 'palais-murmures.mp3': .3 }, near: ['baby-babble.mp3', FIN] },
       ],
       'Les mages': [
         { name: 'Deux ans plus tard', trans: true, play: [TEMPS] },
@@ -611,7 +610,15 @@
         init() {
           const saved = localStorage.getItem(STORE);
           // footsteps-2.mp3 n'existe plus : les étapes déjà enregistrées passent à footsteps.mp3.
-          if (saved) this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
+          if (saved) {
+            this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
+            // Un son retiré du site ne doit pas bloquer une étape enregistrée.
+            for (const s of this.steps) {
+              s.amb = Object.fromEntries(Object.entries(s.amb).filter(([src]) => this.track(src)));
+              s.play = s.play.filter(src => this.track(src));
+              s.near = s.near.filter(src => this.track(src));
+            }
+          }
           const volumes = JSON.parse(localStorage.getItem(VOLUMES) ?? '{}');
           Object.assign(this.volumes, volumes.kinds);
           this.tracks.forEach(t => { t.vol = volumes.sounds?.[t.src] ?? t.vol; });

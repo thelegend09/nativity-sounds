@@ -23,7 +23,6 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `gloria.mp3` | musique | 3:02 | [The Gloria (Choral)](https://pixabay.com/music/choir-the-gloria-choral-399192/) |
 | `flute-berger.mp3` | musique | 0:28 | [Shepherd's Flute](https://pixabay.com/sound-effects/shepherd39s-flute-103937/) |
 | `berceuse.mp3` | musique | 1:59 | [Christmas Lullaby](https://pixabay.com/music/instrumental-christmas-lullaby-582292/) |
-| `temple.mp3` | ambiance | 1:24 | Montage avec écho de salle : [Murmur](https://pixabay.com/sound-effects/people-murmur-27730/) et l'ancien `footsteps.mp3` (dans git) |
 | `musique-temple.mp3` | ambiance | 2:07 | Psaume 150, tiré de la vidéo « What Did the Levites Sound Like? I Asked AI to Recreate Temple Music » (licence à vérifier) |
 | `village.mp3` | ambiance | 2:36 | [Early Morning Sound in Village](https://pixabay.com/sound-effects/nature-early-morning-sound-in-village-345750/) |
 | `egypte.mp3` | ambiance | 2:29 | « Egypt, Egyptian Desert Music », krasnoshchok, Pixabay n° 511853 (silence final coupé) |
