@@ -3,198 +3,476 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#171614">
+  <meta name="theme-color" content="#f2f0ed">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nativité">
   <title>Effets sonores nativité</title>
+  <script>
+    // Avant l'affichage, pour éviter un éclair blanc en mode sombre.
+    const THEME = 'nativite-theme';
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name=theme-color]').content = theme === 'sombre' ? '#171614' : '#f2f0ed';
+    }
+    applyTheme(localStorage.getItem(THEME) ?? 'clair');
+  </script>
   <script defer src="vendor/alpine.min.js"></script>
   <style>
+    /* Une couleur, un sens : encre = étape en cours, ambre = son qui joue, vert = suivant, rouge = arrêter. */
     :root {
-      color-scheme: dark;
-      --bg: #171614;
-      --side: #1f1d1a;
-      --line: #3d3934;
-      --text: #ece7de;
-      --muted: #aaa297;
-      --on: #e9a63f;
-      --on-text: #1c1406;
-      --stop: #b93a2b;
+      color-scheme: light;
+      --bg: #f2f0ed; --side: #e6e3de; --surface: #fff; --sunk: #dfdbd4;
+      --text: #211d18; --muted: #575047; --line: #cbc5bb; --edge: #857c6e;
+      --cur: #211d18; --cur-text: #fff;
+      --live: #f6b73c; --live-text: #241a05; --live-bar: #965600;
+      --next: #14564c; --next-text: #fff;
+      --stop: #b3271e; --stop-text: #fff; --stop-ink: #b3271e;
+      --s: .9375rem; --m: 1.0625rem; --l: 1.25rem; --xl: 2rem;
+      --cap: 9; /* sons visibles d'un coup dans « En cours » : colonnes × rangées */
     }
-    * { box-sizing: border-box; }
+    [data-theme=sombre] {
+      color-scheme: dark;
+      --bg: #171614; --side: #211e1b; --surface: #2b2723; --sunk: #1c1a17;
+      --text: #f0ebe2; --muted: #b8afa2; --line: #433e38; --edge: #81776a;
+      --cur: #f0ebe2; --cur-text: #1a1815;
+      --live: #eba936; --live-text: #211703; --live-bar: #eba936;
+      --next: #1b6659; --next-text: #fff;
+      --stop: #a93226; --stop-text: #fff; --stop-ink: #ff9a8a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     [x-cloak] { display: none !important; }
-    ::selection { background: var(--on); color: var(--on-text); }
-    :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    ::selection { background: var(--cur); color: var(--cur-text); }
+    :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
     html, body { height: 100%; margin: 0; }
     body {
-      display: grid; overflow: hidden;
-      grid-template: "steps board" minmax(0, 1fr) "transport transport" auto / 19rem minmax(0, 1fr);
+      display: grid; overflow: hidden; height: 100dvh;
+      grid-template:
+        "status status" auto
+        "steps stage" minmax(0, 1fr)
+        "tools stage" auto
+        "side live" auto
+        "back next" auto / 18rem minmax(0, 1fr);
       padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-      background: var(--bg); color: var(--text);
-      font: 1rem/1.3 system-ui, sans-serif;
-      -webkit-user-select: none; user-select: none;
+      background: var(--bg); color: var(--text); scrollbar-color: var(--edge) transparent;
+      font: var(--m)/1.25 system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
     }
-    button, input { font: inherit; color: inherit; }
-    button { background: none; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; touch-action: manipulation; }
-    button:hover { border-color: var(--muted); }
-    button:disabled { opacity: .4; cursor: default; }
-    input[type=range] { accent-color: var(--on); height: 2.75rem; margin: 0; min-width: 0; }
-    input[type=text] { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .5rem; min-width: 0; user-select: text; -webkit-user-select: text; }
-    .plain { border-color: transparent; color: var(--muted); padding: .6rem .5rem; text-decoration: underline; text-underline-offset: 3px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: var(--xl); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+    h2 { font-size: var(--m); }
+    button, input { font: inherit; color: inherit; touch-action: manipulation; }
+    button {
+      min-height: 3rem; padding: .5rem 1rem; cursor: pointer;
+      background: var(--surface); border: 2px solid var(--edge); border-radius: 8px;
+    }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { cursor: default; border-color: var(--line); color: var(--muted); background: none; }
+    .i { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    .status { grid-area: status; display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .25rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+    .status span { flex: 1; }
+    .status strong { font-weight: 700; }
 
     /* Déroulement */
-    .steps { grid-area: steps; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); padding-bottom: 1rem; }
-    .steps header { display: flex; align-items: center; justify-content: space-between; padding: .25rem .5rem .25rem 1rem; color: var(--muted); font-size: .875rem; }
-    .steps header .error { color: #f08b7c; }
-    .steps h2 { margin: 1.25rem 1rem .35rem; font-size: .875rem; font-weight: 600; color: var(--muted); }
-    .step { display: flex; gap: .6rem; align-items: baseline; width: 100%; min-height: 2.75rem; padding: .65rem 1rem; border: 0; border-radius: 0; text-align: left; font-size: 1.0625rem; }
-    .step .n { flex: none; width: 1.3rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
-    .step.trans { font-size: .9375rem; color: var(--muted); }
-    .step:hover { background: #2a2723; }
-    .step.current { background: var(--on); color: var(--on-text); font-weight: 650; }
-    .step.current .n { color: inherit; }
-    .edit-step { padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
-    .edit-step.current { background: #2d2820; }
-    .edit-step input { width: 100%; }
-    .edit-step .plain { font-size: .875rem; }
+    .steps { grid-area: steps; overflow-y: auto; overscroll-behavior: contain; background: var(--side); padding: .25rem .5rem 1rem; }
+    .steps h2 { padding: 1.25rem .75rem .4rem; }
+    .steps div:first-of-type > h2 { padding-top: .6rem; }
+    .step { position: relative; display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3.25rem; padding: .4rem .75rem; border: 0; background: none; text-align: left; font-weight: 600; }
+    .step .n { flex: none; width: 1.5rem; font-variant-numeric: tabular-nums; }
+    .step .label { flex: 1; }
+    .step .i { width: 1.25rem; height: 1.25rem; }
+    .step.trans { min-height: 3rem; padding-left: 2.85rem; font-size: var(--s); font-weight: 400; }
+    .step:not(.done) .check { visibility: hidden; }
+    .step.current .check { display: none; }
+    .step.done { color: var(--muted); }
+    .step.current { background: var(--cur); color: var(--cur-text); }
 
-    /* Sons */
-    .board { grid-area: board; overflow-y: auto; padding: 1rem 1.5rem 2rem; }
-    h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
-    .ref { color: var(--muted); margin: .25rem 0 0; min-height: 1.3em; }
-    .section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-top: 1.25rem; border-bottom: 1px solid var(--line); min-height: 2.75rem; }
-    .section-head h2 { margin: 0 auto 0 0; font-size: 1rem; font-weight: 600; }
-    .section-head label { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .875rem; }
-    .section-head input[type=range] { width: 7.5rem; }
+    .tools { grid-area: tools; display: flex; gap: .5rem; padding: .5rem; background: var(--side); border-top: 1px solid var(--line); }
+    .tools button { flex: auto; display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .25rem; font-size: var(--s); font-weight: 600; white-space: nowrap; }
+    .tools button[aria-pressed=true] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .tools .i { width: 1.25rem; height: 1.25rem; }
+    .tools .phone { display: none; }
 
-    .near { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; min-height: 4.5rem; }
-    .near .sound { min-width: 9.5rem; min-height: 4.5rem; font-size: 1.125rem; border-color: var(--muted); }
-    .sound { padding: .55rem .8rem; text-align: left; min-height: 3.25rem; }
-    .sound small { display: block; font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .sound.on { background: var(--on); border-color: var(--on); color: var(--on-text); }
-    .sound.on small { color: inherit; }
-    .sound.chosen { outline: 2px dashed var(--on); outline-offset: 2px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; margin-top: .75rem; }
+    /* Étape en cours */
+    .stage { grid-area: stage; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem 1rem 1rem 1.25rem; }
+    .stage > * { max-width: 76rem; }
+    .stage header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .stage .ref { color: var(--muted); margin-top: .3rem; min-height: 1.25em; }
+    .all-ready { display: flex; align-items: center; gap: .5rem; margin-top: 1.1rem; }
+    .group { margin-top: 1.1rem; }
+    .group h2 { margin-bottom: .5rem; }
+    .group .note { color: var(--muted); margin: -.25rem 0 .6rem; }
+    .sounds { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(max(11.5rem, (100% - 3rem) / 6), 1fr)); }
+    .group.scene .sounds { grid-template-columns: repeat(auto-fill, minmax(max(13rem, (100% - 1.8rem) / 4), 1fr)); }
 
-    .ambs { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 2rem; }
-    .amb { display: grid; grid-template-columns: 1fr 6.5rem; align-items: center; gap: .75rem; min-height: 3rem; }
-    .amb button { border: 0; padding: .7rem 0; text-align: left; color: var(--muted); }
-    .amb.on button { color: var(--on); font-weight: 650; }
+    .sound {
+      position: relative; overflow: hidden; text-align: left;
+      display: grid; grid-template: "emblem name name" 1fr "emblem meta state" auto / auto minmax(0, 1fr) auto; gap: .1rem .6rem;
+      height: 5.25rem; padding: .55rem .7rem .7rem;
+    }
+    .sound .emblem { grid-area: emblem; align-self: center; }
+    .sound .name { grid-area: name; font-size: var(--s); font-weight: 600; line-height: 1.15; }
+    .sound .state { grid-area: state; width: 1.25rem; height: 1.25rem; }
+    .sound .meta { grid-area: meta; font-size: var(--s); color: var(--muted); font-variant-numeric: tabular-nums; }
+    .group.scene .sound { height: 5rem; }
+    .group.main .sound { height: 5.75rem; padding-inline: .9rem; }
+    .group.scene .name { font-size: var(--m); }
+    .group.main .name { font-size: var(--l); font-weight: 700; }
+    .group.main .emblem { font-size: var(--xl); }
+    .emblem { width: 1.75rem; font-size: 1.5rem; line-height: 1; text-align: center; }
+    .group.main .emblem { width: 2.25rem; }
+    .emblem .i { display: block; width: 100%; height: auto; aspect-ratio: 1; }
 
-    .save { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
-    .save input { flex: 1 1 12rem; }
-    .save button { padding: .5rem .9rem; }
-    .hint { color: var(--muted); margin: .75rem 0 0; max-width: 65ch; }
+    .sound[data-state=playing] { background: var(--live); border-color: var(--live-text); color: var(--live-text); }
+    .sound[data-state=playing] .meta { color: inherit; font-weight: 600; }
+    .sound[data-state=played] { background: var(--sunk); border-color: var(--line); }
+    .sound[data-state=loading] { background: none; border-color: var(--line); color: var(--muted); }
+    .sound[data-state=missing] { background: none; border: 2px dashed var(--text); color: var(--text); }
+    .sound[data-state=missing] .meta { color: inherit; font-weight: 600; }
+    .sound[data-state=chosen] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .sound[data-state=unchosen] { border-color: var(--line); }
+
+    .bar { height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); }
+    .bar i { display: block; height: 100%; background: var(--live-bar); transform-origin: left; transition: transform .25s linear; }
+    .sound .bar { position: absolute; inset: auto 0 0; border-radius: 0; background: none; }
+    .sound .bar i { background: var(--live-text); }
+
+    /* Sons en cours : hauteur fixe, chaque son garde sa case */
+    .side, .live { padding-block: .6rem; background: var(--side); border-top: 1px solid var(--line); }
+    .side { grid-area: side; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; padding-inline: .5rem; }
+    .side div { padding-inline: .75rem; }
+    .side p { color: var(--muted); font-size: var(--s); min-height: 1.25em; }
+    .stop { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 4rem; background: var(--stop); border-color: var(--stop); color: var(--stop-text); font-weight: 700; }
+    .i.solid { fill: currentColor; }
+    .live {
+      grid-area: live; position: relative; margin: 0; padding-inline: 1.25rem 1rem; list-style: none; overflow-y: auto; overscroll-behavior: contain;
+      display: grid; gap: .4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 3rem;
+      height: calc(3 * 3rem + 2 * .4rem + 1.2rem + 1px);
+    }
+    .live .silence { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+    .live li { min-width: 0; }
+    .playing { display: grid; grid-template-columns: auto minmax(0, 1fr) 3rem; align-items: center; gap: .5rem; height: 100%; padding-left: .3rem; background: var(--surface); border-radius: 8px; }
+    .playing .emblem { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 6px; background: var(--live); color: var(--live-text); font-size: var(--l); }
+    .playing .emblem .i { width: 1.4rem; }
+    .playing .name { display: block; font-size: var(--s); font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .playing .left { display: flex; align-items: center; gap: .5rem; font-size: var(--s); line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .playing .left .phone { display: none; width: 1rem; height: 1rem; }
+    .playing .bar { flex: 1; }
+    .playing button { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 0; background: none; color: var(--stop-ink); }
 
     /* Commandes */
-    .transport { grid-area: transport; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--side); border-top: 1px solid var(--line); }
-    .transport button { min-height: 4rem; padding: 0 1.25rem; font-size: 1.0625rem; }
-    .next { display: flex; align-items: center; justify-content: center; gap: .6rem; border-color: var(--text); font-weight: 650; }
-    .next span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .next .to { font-weight: 400; }
-    .stop { background: var(--stop); border-color: var(--stop); color: #fff; font-weight: 650; }
+    .back, .next, .edit-note, .finish { margin: .75rem 0 calc(.75rem + env(safe-area-inset-bottom)); height: 5rem; }
+    .back, .edit-note { grid-area: back; margin-left: .5rem; }
+    .next, .finish { grid-area: next; margin-inline: 1.25rem 1rem; }
+    .back { display: flex; align-items: center; justify-content: center; gap: .6rem; align-self: center; width: 10rem; height: 4rem; }
+    .next { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 1rem; padding: .4rem 1.25rem; text-align: left; line-height: 1.15; }
+    .next:not(:disabled) { background: var(--next); border-color: var(--next); color: var(--next-text); }
+    .next .to { display: block; font-size: var(--l); font-weight: 700; }
+    .next .i { width: 2.25rem; height: 2.25rem; }
+    .edit-note { display: grid; align-content: center; padding-left: .75rem; }
+    .finish { font-size: var(--l); font-weight: 700; border-color: var(--text); }
 
-    @media (max-width: 900px) { body { grid-template-columns: 15.5rem minmax(0, 1fr); } .board { padding-inline: 1rem; } }
-    @media (max-width: 640px) {
-      body { grid-template: "steps" 34dvh "board" minmax(0, 1fr) "transport" auto / minmax(0, 1fr); }
-      .steps { border-right: 0; border-bottom: 1px solid var(--line); }
-      .transport { gap: .5rem; padding-inline: .5rem; }
-      .transport button { padding: 0 .75rem; font-size: 1rem; }
+    /* Réglages et modification */
+    .panel { margin-top: 1.5rem; }
+    .panel h2 { margin-bottom: .25rem; }
+    .mix { margin-top: .6rem; }
+    .slider { display: grid; grid-template-columns: 11rem minmax(0, 24rem) 3.5rem; align-items: center; gap: 1rem; min-height: 3rem; }
+    .slider output { font-variant-numeric: tabular-nums; text-align: right; }
+    input[type=range] { width: 100%; height: 3rem; margin: 0; accent-color: var(--text); }
+    input[type=text] {
+      flex: 1 1 14rem; min-width: 0; min-height: 3rem; padding: .5rem .75rem; caret-color: var(--text);
+      background: var(--surface); border: 2px solid var(--edge); border-radius: 8px; user-select: text; -webkit-user-select: text;
+    }
+    ::placeholder { color: var(--muted); opacity: 1; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
+    .row label { flex: 1 1 100%; }
+    .row .delete { margin-left: auto; }
+    .panels { display: flex; flex-wrap: wrap; gap: 0 4rem; }
+    .tabs { margin-top: 1.5rem; }
+    .choice button { display: flex; align-items: center; gap: .5rem; }
+    .choice button[aria-pressed=true] { border-color: var(--text); font-weight: 700; }
+    .choice button[aria-pressed=false] .i { visibility: hidden; }
+
+    @media (hover: hover) { button:hover:not(:disabled) { border-color: var(--text); } .step:hover:not(.current) { background: var(--sunk); } }
+    @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+    @media (max-height: 780px) {
+      .group.scene .sound { height: 4.5rem; padding-block: .3rem .4rem; }
+      .group.scene:not(.main) .name { font-size: var(--s); }
+      .group.main .sound { height: 5rem; }
+    }
+    @media (min-height: 1000px) {
+      .group.scene .sound { height: 6rem; }
+      .group.main .sound { height: 7rem; }
+    }
+    @media (max-width: 1000px) {
+      :root { --cap: 8; }
+      body { grid-template-columns: 16rem minmax(0, 1fr); }
+      .live { grid-template-columns: repeat(2, minmax(0, 1fr)); height: calc(4 * 3rem + 3 * .4rem + 1.2rem + 1px); }
+    }
+    @media (max-width: 700px) {
+      :root { --cap: 6; --xl: 1.5rem; }
+      body {
+        grid-template:
+          "status status" auto
+          "stage stage" minmax(0, 1fr)
+          "tools tools" auto
+          "side side" auto
+          "live live" auto
+          "back next" auto / 6.75rem minmax(0, 1fr);
+      }
+      .steps { display: none; grid-area: stage; }
+      body.listing .steps { display: block; }
+      body.listing .stage { display: none; }
+      .tools .phone { display: flex; }
+      .stage { padding: .5rem .75rem; }
+      .group { margin-top: .6rem; }
+      .sounds, .group.scene .sounds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+      .group.scene .sound { height: auto; min-height: 4.25rem; padding: .3rem .4rem .35rem; gap: 0 .3rem; }
+      .group.main .name { font-size: var(--m); }
+      .emblem, .group.main .emblem { width: 1.5rem; font-size: 1.35rem; }
+      .side { flex-direction: row; align-items: center; padding-block: .4rem 0; }
+      .side .stop { min-height: 3rem; }
+      .live { border-top: 0; padding: .4rem .5rem; gap: .3rem; height: calc(3 * 3rem + 2 * .3rem + .8rem); }
+      .playing .emblem { display: none; }
+      .playing .left .phone:not([style*=none]) { display: block; }
+      .playing { grid-template-columns: minmax(0, 1fr) 3rem; padding-left: .6rem; gap: .25rem; }
+      .back { width: auto; height: 5rem; flex-direction: column; padding: 0; gap: .2rem; font-size: var(--s); }
+      .edit-note { padding-left: .25rem; font-size: var(--s); }
+      .next, .finish { margin-inline: .5rem; padding-inline: .9rem; }
+      .next .to { font-size: var(--m); }
+      .slider { grid-template-columns: 7rem minmax(0, 1fr) 3.25rem; gap: .6rem; }
+    }
+    /* Téléphone couché */
+    @media (max-height: 560px) {
+      :root { --cap: 3; }
+      .side { flex-direction: row; align-items: center; padding-block: .4rem; }
+      .side .stop { min-height: 3rem; padding-inline: .6rem; }
+      .side p { display: none; }
+      .live { grid-template-columns: repeat(3, minmax(0, 1fr)); height: calc(3rem + .8rem + 1px); padding-block: .4rem; }
+      .back, .next, .edit-note, .finish { height: 4rem; margin-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); }
     }
   </style>
 </head>
-<body x-data="regie()" @keydown.window="key($event)">
+<body x-data="regie()" :class="{ listing: panel === 'steps' }" @keydown.window="key($event)" @resize.window="measure()"
+      @click="$event.detail && $event.target.closest('button')?.blur()">
+
+  <svg style="display:none">
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-idle" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-playing" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="currentColor"/></symbol>
+    <symbol id="i-played" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
+    <symbol id="i-loading" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></symbol>
+    <symbol id="i-missing" viewBox="0 0 24 24"><path d="M12 3L2 20.500h20zM12 10v4.500M12 17.500v.01"/></symbol>
+    <symbol id="i-unchosen" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></symbol>
+    <symbol id="i-chosen" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 12.500l3 3 5.500-6.500"/></symbol>
+    <symbol id="i-trans" viewBox="0 0 24 24"><path d="M5 4v7a4 4 0 0 0 4 4h10M15 11l4 4-4 4"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
+    <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/></symbol>
+  </svg>
+
+  <div class="status" role="status" x-show="missing.length || readyCount < tracks.length">
+    <svg class="i" aria-hidden="true"><use :href="missing.length ? '#i-missing' : '#i-loading'"/></svg>
+    <span>
+      <strong x-text="missing.length ? (missing.length > 1 ? `${missing.length} sons introuvables :` : 'Son introuvable :') : 'Chargement des sons :'"></strong>
+      <span x-text="missing.length ? missingNames : `${readyCount} sur ${tracks.length}`"></span>
+    </span>
+    <button x-show="missing.length" x-cloak @click="retry()">Réessayer</button>
+  </div>
 
   <nav class="steps" aria-label="Déroulement">
-    <header>
-      <span x-text="status" :class="{ error: missing.length }"></span>
-      <button class="plain" @click="editing = !editing" x-text="editing ? 'Terminer' : 'Modifier'"></button>
-    </header>
     <template x-for="(s, i) in steps" :key="s.id">
       <div :data-i="i">
-        <h2 x-show="i === 0 || steps[i - 1].act !== s.act" x-text="s.act"></h2>
-        <template x-if="!editing">
-          <button class="step" :class="{ trans: s.trans, current: i === index }" :aria-current="i === index ? 'step' : null"
-                  @click="go(i); $el.blur()">
-            <span class="n" x-text="number(i)"></span><span x-text="s.name"></span>
-          </button>
-        </template>
-        <template x-if="editing">
-          <div class="edit-step" :class="{ current: i === index }">
-            <input type="text" aria-label="Nom" x-model="s.name" @focus="index = i" @change="persist()">
-            <button class="plain" :disabled="i === 0" @click="move(i, -1)">Monter</button>
-            <button class="plain" :disabled="i === steps.length - 1" @click="move(i, 1)">Descendre</button>
-            <button class="plain" @click="remove(i)">Supprimer</button>
-          </div>
-        </template>
+        <h2 x-show="i === 0 || steps[i - 1]?.act !== s.act" x-text="s.act"></h2>
+        <button class="step" :class="{ trans: s.trans, current: i === index, done: !editing && i < index }"
+                :aria-current="i === index ? 'step' : null" @click="editing ? select(i) : go(i)">
+          <span class="n" x-show="!s.trans" x-text="number(i)"></span>
+          <svg class="i" aria-hidden="true" x-show="s.trans"><use href="#i-trans"/></svg>
+          <span class="label" x-text="s.name"></span>
+          <svg class="i check" aria-hidden="true"><use href="#i-played"/></svg>
+          <span class="sr" x-text="!editing && i < index ? 'déjà fait' : ''"></span>
+        </button>
       </div>
     </template>
-    <button class="plain" x-show="editing" x-cloak @click="restore()">Revenir à la liste d’origine</button>
   </nav>
 
-  <main class="board">
-    <h1 x-text="step ? step.name : 'Effets sonores nativité'"></h1>
-    <p class="ref" x-text="step ? step.ref : 'Appuyez sur Suivant pour commencer.'"></p>
+  <div class="tools">
+    <button class="phone" :aria-pressed="panel === 'steps'" @click="show('steps')"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Étapes</button>
+    <button x-show="!editing" :aria-pressed="panel === 'bank'" @click="show('bank')"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>Tous les sons</button>
+    <button x-show="!editing" :aria-pressed="panel === 'settings'" @click="show('settings')"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</button>
+    <button x-show="editing" x-cloak @click="restore()">Revenir à la liste d’origine</button>
+  </div>
 
-    <p class="hint" x-show="editing" x-cloak>Touchez un effet ou une musique pour l’ajouter à cette étape ou l’en retirer.</p>
-    <div class="near" x-show="step">
-      <template x-for="t in nearTracks" :key="t.src">
-        <button class="sound" :class="{ on: t.playing }" :disabled="!t.ready" @click="tap(t); $el.blur()">
-          <span x-text="t.name"></span><small x-text="time(t)"></small>
-        </button>
-      </template>
-    </div>
+  <main class="stage" x-ref="stage">
+    <header>
+      <div>
+        <h1 x-text="title"></h1>
+        <p class="ref" x-show="!panel && !editing" x-text="subtitle"></p>
+        <p class="all-ready" x-show="!step && !panel && readyCount === tracks.length" x-cloak>
+          <svg class="i" aria-hidden="true"><use href="#i-played"/></svg><span x-text="`Les ${tracks.length} sons sont prêts.`"></span>
+        </p>
+      </div>
+      <button x-show="panel && !editing" x-cloak @click="show('')" x-text="step ? 'Retour à l’étape' : 'Fermer'"></button>
+    </header>
 
-    <div class="section-head">
-      <h2>Ambiances</h2>
-      <button class="plain" x-show="mixCount" x-cloak @click="saving = !saving">Enregistrer ce mélange</button>
-      <label>Volume <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes.ambiance" @input="setBus('ambiance')"></label>
-    </div>
-    <form class="save" x-show="saving && mixCount" x-cloak @submit.prevent="addScene()">
-      <input type="text" x-model="newName" placeholder="Nom de la scène" aria-label="Nom de la scène">
-      <button type="submit" :disabled="!newName.trim()">Ajouter une scène</button>
-      <button type="button" x-show="step" @click="replaceMix()" x-text="step ? `Remplacer « ${step.name} »` : ''"></button>
-    </form>
-    <div class="ambs">
-      <template x-for="t in ofKind('ambiance')" :key="t.src">
-        <div class="amb" :class="{ on: t.playing }">
-          <button :disabled="!t.ready" :aria-pressed="t.playing" @click="tapAmbiance(t); $el.blur()" x-text="t.name"></button>
-          <input type="range" min="0.05" max="1" step="0.05" x-show="t.playing" :aria-label="`Volume, ${t.name}`"
-                 x-model.number="t.level" @input="ramp(t, t.level, 50)">
+    <template x-if="editing && step">
+      <div>
+        <div class="row">
+          <label for="step-name">Nom de l’étape</label>
+          <input id="step-name" type="text" x-model="step.name" @change="persist()">
         </div>
-      </template>
-    </div>
-
-    <template x-for="k in [['effet', 'Tous les effets'], ['musique', 'Musique']]" :key="k[0]">
-      <section>
-        <div class="section-head">
-          <h2 x-text="k[1]"></h2>
-          <label>Volume <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes[k[0]]" @input="setBus(k[0])"></label>
+        <div class="row">
+          <button :disabled="index === 0" @click="move(index, -1)">Monter</button>
+          <button :disabled="index === steps.length - 1" @click="move(index, 1)">Descendre</button>
+          <button class="delete" @click="remove(index)">Supprimer cette étape</button>
         </div>
-        <div class="grid">
-          <template x-for="t in ofKind(k[0])" :key="t.src">
-            <button class="sound" :class="{ on: t.playing, chosen: editing && step?.near.includes(t.src) }" :disabled="!t.ready"
-                    @click="tap(t); $el.blur()">
-              <span x-text="t.name"></span><small x-text="time(t)"></small>
+        <div class="row choice tabs">
+          <template x-for="k in [['sounds', 'Sons à lancer'], ['loops', 'Ambiances']]" :key="k[0]">
+            <button :aria-pressed="editTab === k[0]" @click="editTab = k[0]">
+              <svg class="i" aria-hidden="true"><use href="#i-played"/></svg><span x-text="k[1]"></span>
             </button>
           </template>
         </div>
+      </div>
+    </template>
+
+    <template x-for="g in groups" :key="g.title">
+      <section class="group" :class="{ scene: g.scene, main: g.main }">
+        <h2 x-text="g.title"></h2>
+        <p class="note" x-show="g.note" x-text="g.note"></p>
+        <div class="sounds">
+          <template x-for="t in g.tracks" :key="t.src">
+            <button class="sound" :data-src="t.src" :data-state="state(t)" :disabled="!t.ready && !choosing(t)"
+                    :aria-pressed="choosing(t) ? state(t) === 'chosen' : t.playing" @click="tap(t)">
+              <span class="emblem" aria-hidden="true">
+                <span x-text="emoji(t)"></span><svg class="i" x-show="!emoji(t)"><use :href="t.loop ? '#i-loop' : '#i-note'"/></svg>
+              </span>
+              <span class="name" x-text="t.name"></span>
+              <svg class="i state" aria-hidden="true"><use :href="'#i-' + state(t)"/></svg>
+              <span class="meta" x-text="meta(t)"></span>
+              <span class="bar" x-show="t.playing && !t.loop && !choosing(t)"><i :style="progress(t)"></i></span>
+            </button>
+          </template>
+        </div>
+
+        <template x-if="g.mix">
+          <div class="mix">
+            <template x-for="t in playingAmbiances" :key="t.src">
+              <label class="slider">
+                <span x-text="t.name"></span>
+                <input type="range" min="0.05" max="1" step="0.05" x-model.number="t.level" @input="ramp(t, t.level, 50)" @pointerup="$el.blur()">
+                <output x-text="percent(t.level)"></output>
+              </label>
+            </template>
+            <div class="row">
+              <button :disabled="!Object.keys(step?.amb ?? {}).length" @click="playLoops(step)">Faire jouer le mélange de l’étape</button>
+              <button :disabled="!playingAmbiances.length" @click="replaceMix()">Remplacer par ce qui joue</button>
+            </div>
+            <form class="row" @submit.prevent="addScene()">
+              <label for="new-name">Nouvelle étape avec les ambiances qui jouent</label>
+              <input id="new-name" type="text" x-model="newName" placeholder="Nom de la nouvelle étape">
+              <button type="submit" :disabled="!newName.trim() || !playingAmbiances.length">Ajouter l’étape</button>
+            </form>
+          </div>
+        </template>
       </section>
+    </template>
+
+    <template x-if="panel === 'settings'">
+      <div>
+        <section class="panel">
+          <h2>Volume général</h2>
+          <template x-for="k in [['ambiance', 'Ambiances'], ['effet', 'Effets'], ['musique', 'Musique']]" :key="k[0]">
+            <label class="slider">
+              <span x-text="k[1]"></span>
+              <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes[k[0]]" @input="setBus(k[0])" @pointerup="$el.blur()">
+              <output x-text="percent(volumes[k[0]])"></output>
+            </label>
+          </template>
+        </section>
+        <section class="panel" x-show="playingAmbiances.length">
+          <h2>Ambiances en cours</h2>
+          <template x-for="t in playingAmbiances" :key="t.src">
+            <label class="slider">
+              <span x-text="t.name"></span>
+              <input type="range" min="0.05" max="1" step="0.05" x-model.number="t.level" @input="ramp(t, t.level, 50)" @pointerup="$el.blur()">
+              <output x-text="percent(t.level)"></output>
+            </label>
+          </template>
+        </section>
+        <div class="panels">
+        <section class="panel">
+          <h2>Affichage</h2>
+          <div class="row choice">
+            <template x-for="name in ['clair', 'sombre']" :key="name">
+              <button :aria-pressed="theme === name" @click="setTheme(name)">
+                <svg class="i" aria-hidden="true"><use href="#i-played"/></svg><span x-text="name === 'clair' ? 'Clair' : 'Sombre'"></span>
+              </button>
+            </template>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Déroulement</h2>
+          <div class="row"><button @click="edit()">Modifier les étapes</button></div>
+        </section>
+        </div>
+      </div>
     </template>
   </main>
 
-  <div class="transport">
-    <button :disabled="index < 1" @click="advance(-1); $el.blur()">Précédent</button>
-    <button class="next" :disabled="index >= steps.length - 1" @click="advance(1); $el.blur()">
-      <span>Suivant</span><span class="to" x-text="steps[index + 1]?.name"></span>
-    </button>
-    <button class="stop" @click="stopAll(); $el.blur()">Tout arrêter</button>
+  <div class="side">
+    <div>
+      <h2>En cours</h2>
+      <p x-text="liveCount"></p>
+    </div>
+    <button class="stop" @click="stopAll()"><svg class="i" aria-hidden="true"><use href="#i-playing"/></svg>Tout arrêter</button>
   </div>
+  <ul class="live" aria-label="Sons en cours">
+    <li class="silence" x-show="!slots.length">Aucun son en cours</li>
+    <template x-for="(t, n) in slots" :key="n + (t?.src ?? '')">
+      <li>
+        <template x-if="t">
+          <div class="playing" :data-live="t.src">
+            <span class="emblem" aria-hidden="true">
+              <span x-show="emoji(t)" x-text="emoji(t)"></span><svg class="i" x-show="!emoji(t)"><use :href="t.loop ? '#i-loop' : '#i-note'"/></svg>
+            </span>
+            <span>
+              <span class="name" x-text="t.name"></span>
+              <span class="left">
+                <svg class="i phone" x-show="t.loop" aria-hidden="true"><use href="#i-loop"/></svg>
+                <span x-text="t.loop ? 'En boucle' : clock(Math.ceil(t.remaining))"></span>
+                <span class="bar" x-show="!t.loop"><i :style="progress(t)"></i></span>
+              </span>
+            </span>
+            <button :aria-label="`Arrêter ${t.name}`" @click="stop(t)"><svg class="i" aria-hidden="true"><use href="#i-playing"/></svg></button>
+          </div>
+        </template>
+      </li>
+    </template>
+  </ul>
+
+  <button class="back" x-show="!editing" :disabled="index < 1" @click="advance(-1)"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Précédent</button>
+  <button class="next" x-show="!editing" :disabled="index >= steps.length - 1" @click="advance(1)">
+    <span>
+      <span x-text="steps[index + 1] ? 'Suivant' : 'Fin du spectacle'"></span>
+      <span class="to" x-text="steps[index + 1]?.name"></span>
+    </span>
+    <svg class="i" aria-hidden="true"><use href="#i-next"/></svg>
+  </button>
+  <p class="edit-note" x-show="editing" x-cloak><strong>Mode modification</strong></p>
+  <button class="finish" x-show="editing" x-cloak @click="finishEdit()">Terminer les modifications</button>
 
   <script>
     // ambiance : en boucle, se superposent. effet : une fois, se superposent. musique : une à la fois.
     // lufs : volume mesuré du fichier (ffmpeg -i x.mp3 -af ebur128 -f null -). Sert à égaliser les sons.
+    // group : rangement des effets dans « Tous les sons » (voir GROUPS).
     const TRACKS = [
       { kind: 'ambiance', name: 'Temple', src: 'temple.mp3', lufs: -19.5 },
       { kind: 'ambiance', name: 'Village calme', src: 'village.mp3', lufs: -20.4 },
@@ -212,24 +490,24 @@
       { kind: 'ambiance', name: 'Pas dans le sable', src: 'pas-sable.mp3', lufs: -20.9 },
       { kind: 'ambiance', name: 'Clochettes de caravane', src: 'clochettes-caravane.mp3', lufs: -21.2 },
 
-      { kind: 'effet', name: '👼 Visite d’un ange', src: 'swoosh-gab.mp3', lufs: -9.5 },
-      { kind: 'effet', name: '💭 Rêve', src: 'reve.mp3', lufs: -33.3 },
-      { kind: 'effet', name: '⏳ Saut dans le temps', src: 'saut-temps.mp3', lufs: -19.6 },
-      { kind: 'effet', name: '✨ Étoile', src: 'etoile.mp3', lufs: -21.7 },
-      { kind: 'effet', name: '🎺 Fanfare', src: 'fanfare.mp3', lufs: -14.5 },
-      { kind: 'effet', name: '👑 Hérode', src: 'herod.mp3', lufs: -9.8 },
-      { kind: 'effet', name: '⚰️ Hérode est mort', src: 'herode-est-mort.mp3', lufs: -18.5 },
-      { kind: 'effet', name: '😨 Archélaüs est roi', src: 'archelaus.mp3', lufs: -16.2 },
-      { kind: 'effet', name: '🚪 On frappe 1', src: 'porte-frappe.mp3', lufs: -18.4 },
-      { kind: 'effet', name: '🚪 On frappe 2', src: 'porte-frappe-2.mp3', lufs: -28.5 },
-      { kind: 'effet', name: '🚪 Porte qui grince', src: 'porte-grince.mp3', lufs: -34.7 },
-      { kind: 'effet', name: '🐴 Âne', src: 'donkey.mp3', lufs: -28.5 },
-      { kind: 'effet', name: '🐂 Bœuf', src: 'boeuf.mp3', lufs: -10.6 },
-      { kind: 'effet', name: '🐑 Mouton', src: 'sheep.mp3', lufs: -12.4 },
-      { kind: 'effet', name: '🐫 Chameau', src: 'camel-sound.mp3', lufs: -15 },
-      { kind: 'effet', name: '😱 Cri de peur', src: 'scream.mp3', lufs: -16.4 },
-      { kind: 'effet', name: '👶 Bébé cute', src: 'baby-babble.mp3', lufs: -18.7 },
-      { kind: 'effet', name: '😢 Bébé pleure', src: 'baby-cry.mp3', lufs: -24.3 },
+      { kind: 'effet', group: 'gens', emoji: '👼', name: 'Visite d’un ange', src: 'swoosh-gab.mp3', lufs: -9.5 },
+      { kind: 'effet', group: 'evenements', emoji: '💭', name: 'Rêve', src: 'reve.mp3', lufs: -33.3 },
+      { kind: 'effet', group: 'evenements', emoji: '⏳', name: 'Saut dans le temps', src: 'saut-temps.mp3', lufs: -19.6 },
+      { kind: 'effet', group: 'evenements', emoji: '✨', name: 'Étoile', src: 'etoile.mp3', lufs: -21.7 },
+      { kind: 'effet', group: 'evenements', emoji: '🎺', name: 'Fanfare', src: 'fanfare.mp3', lufs: -14.5 },
+      { kind: 'effet', group: 'gens', emoji: '👑', name: 'Hérode', src: 'herod.mp3', lufs: -9.8 },
+      { kind: 'effet', group: 'evenements', emoji: '⚰️', name: 'Hérode est mort', src: 'herode-est-mort.mp3', lufs: -18.5 },
+      { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Archélaüs est roi', src: 'archelaus.mp3', lufs: -16.2 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 1', src: 'porte-frappe.mp3', lufs: -18.4 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 2', src: 'porte-frappe-2.mp3', lufs: -28.5 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'Porte qui grince', src: 'porte-grince.mp3', lufs: -34.7 },
+      { kind: 'effet', group: 'animaux', emoji: '🐴', name: 'Âne', src: 'donkey.mp3', lufs: -28.5 },
+      { kind: 'effet', group: 'animaux', emoji: '🐂', name: 'Bœuf', src: 'boeuf.mp3', lufs: -10.6 },
+      { kind: 'effet', group: 'animaux', emoji: '🐑', name: 'Mouton', src: 'sheep.mp3', lufs: -12.4 },
+      { kind: 'effet', group: 'animaux', emoji: '🐫', name: 'Chameau', src: 'camel-sound.mp3', lufs: -15 },
+      { kind: 'effet', group: 'gens', emoji: '😱', name: 'Cri de peur', src: 'scream.mp3', lufs: -16.4 },
+      { kind: 'effet', group: 'gens', emoji: '👶', name: 'Bébé cute', src: 'baby-babble.mp3', lufs: -18.7 },
+      { kind: 'effet', group: 'gens', emoji: '😢', name: 'Bébé pleure', src: 'baby-cry.mp3', lufs: -24.3 },
 
       { kind: 'musique', name: 'Douce nuit (avant-spectacle)', src: 'avant-spectacle.mp3', lufs: -19.5, loop: true },
       { kind: 'musique', name: 'Chorale d’anges', src: 'angelic_choir.mp3', lufs: -12.6 },
@@ -324,17 +602,25 @@
       return blob;
     }
 
+    const GROUPS = { gens: 'Personnages et anges', animaux: 'Animaux', portes: 'Portes', evenements: 'Événements' };
+
     function regie() {
       return {
         steps: defaultSteps(),
         index: -1,
-        editing: false, saving: false, newName: '',
+        liveId: null, // étape du spectacle, retrouvée en quittant la modification
+        editing: false, editTab: 'sounds', newName: '',
+        panel: '', // '', 'bank', 'settings', ou 'steps' (téléphone)
+        theme: document.documentElement.dataset.theme,
+        cap: 9,
         volumes: { ambiance: 1, effet: 1, musique: 1 },
-        tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, level: .7, duration: 0, remaining: 0 })),
+        // slot : case dans « Sons en cours ». played : déjà lancé dans cette étape.
+        tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, slot: null, played: false, level: .7, duration: 0, remaining: 0 })),
 
         init() {
           const saved = localStorage.getItem(STORE);
           if (saved) this.steps = JSON.parse(saved);
+          this.measure();
           if (!LOCAL) {
             setupAudio();
             // iPad : joue même en mode silencieux.
@@ -353,8 +639,8 @@
           a.loop = t.loop;
           a.addEventListener('loadedmetadata', () => { t.duration = a.duration; });
           a.addEventListener('timeupdate', () => { t.remaining = a.duration - a.currentTime; });
-          a.addEventListener('ended', () => { t.playing = false; });
-          a.addEventListener('error', () => { t.error = true; t.ready = false; });
+          a.addEventListener('ended', () => this.setPlaying(t, false));
+          a.addEventListener('error', () => { t.error = true; t.ready = false; this.setPlaying(t, false); });
           audios.set(t.src, a);
           if (LOCAL) {
             a.addEventListener('canplaythrough', () => { t.ready = true; }, { once: true });
@@ -372,27 +658,99 @@
             t.error = true;
           }
         },
+        retry() {
+          this.missing.forEach(t => { t.error = false; this.load(t); });
+        },
 
         // Affichage
         get step() { return this.steps[this.index]; },
         get missing() { return this.tracks.filter(t => t.error); },
-        get status() {
-          if (this.missing.length) return `Introuvable : ${this.missing.map(t => t.src).join(', ')}`;
-          const n = this.tracks.filter(t => t.ready).length;
-          return n === this.tracks.length ? 'Sons prêts' : `Chargement ${n}/${this.tracks.length}`;
+        get missingNames() {
+          const more = this.missing.length - 3;
+          return this.missing.slice(0, 3).map(t => `${t.name} (${t.src})`).join(', ') + (more > 0 ? ` et ${more} de plus` : '');
         },
-        get nearTracks() { return (this.step?.near ?? []).map(src => this.track(src)); },
-        get mixCount() { return this.ofKind('ambiance').filter(t => t.playing).length; },
+        get readyCount() { return this.tracks.filter(t => t.ready).length; },
+        get title() {
+          if (this.editing) return this.step ? 'Modifier l’étape' : 'Aucune étape';
+          if (this.panel === 'bank') return 'Tous les sons';
+          if (this.panel === 'settings') return 'Réglages';
+          return this.step ? (this.number(this.index) && `${this.number(this.index)}. `) + this.step.name : 'Prêt à commencer';
+        },
+        get subtitle() {
+          if (!this.step) return `Touchez Suivant pour lancer « ${this.steps[0]?.name} ».`;
+          return this.step.ref || (this.step.trans ? 'Transition' : '');
+        },
+        get groups() {
+          const ambiances = { title: 'Ambiances', tracks: this.ofKind('ambiance') };
+          const effects = Object.entries(GROUPS).map(([group, title]) => ({ title, tracks: this.tracks.filter(t => t.group === group) }));
+          const music = { title: 'Musique', tracks: this.ofKind('musique') };
+          if (this.editing) {
+            if (!this.step) return [];
+            if (this.editTab === 'loops') return [{ ...ambiances, mix: true, title: 'Faites jouer les ambiances voulues, puis enregistrez le mélange' }];
+            return [...effects, music];
+          }
+          if (this.panel === 'bank') return [...effects, ambiances, music];
+          if (this.panel || !this.step) return [];
+          const { near, amb, play } = this.step;
+          const auto = [...Object.keys(amb), ...play].filter(src => !near.includes(src));
+          return [
+            { title: 'À lancer au bon moment', scene: true, main: true, tracks: near.map(src => this.track(src)), note: near.length ? '' : 'Rien à lancer dans cette étape.' },
+            { title: 'Démarrent avec l’étape', scene: true, tracks: auto.map(src => this.track(src)) },
+          ].filter(g => g.main || g.tracks.length);
+        },
+        get playingAmbiances() { return this.ofKind('ambiance').filter(t => t.playing); },
+        get slots() {
+          const on = this.tracks.filter(t => t.playing);
+          const slots = Array(Math.max(-1, ...on.map(t => t.slot)) + 1).fill(null);
+          on.forEach(t => { slots[t.slot] = t; });
+          return slots;
+        },
+        get liveCount() {
+          const n = this.tracks.filter(t => t.playing).length;
+          if (!n) return '';
+          return `${n} son${n > 1 ? 's' : ''}` + (this.slots.length > this.cap ? ', suite plus bas' : '');
+        },
         track(src) { return this.tracks.find(t => t.src === src); },
         ofKind(kind) { return this.tracks.filter(t => t.kind === kind); },
         number(i) {
           const s = this.steps[i];
           return s.trans || s.plain ? '' : this.steps.slice(0, i + 1).filter(x => !x.trans && !x.plain).length;
         },
-        time(t) {
-          if (t.error) return 'introuvable';
-          const s = Math.max(0, Math.round(t.playing ? t.remaining : t.duration));
-          return (t.playing ? 'reste ' : '') + `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        choosing(t) { return this.editing && t.kind !== 'ambiance'; },
+        state(t) {
+          if (this.choosing(t)) return this.step?.near.includes(t.src) ? 'chosen' : 'unchosen';
+          if (t.error) return 'missing';
+          if (!t.ready) return 'loading';
+          return t.playing ? 'playing' : t.played ? 'played' : 'idle';
+        },
+        meta(t) {
+          if (t.error) return 'Fichier introuvable';
+          if (!t.ready) return 'Chargement…';
+          if (this.choosing(t)) return this.clock(t.duration);
+          if (t.playing) return t.loop ? 'Joue en boucle' : `Reste ${this.clock(Math.ceil(t.remaining))}`;
+          if (t.loop) return t.played ? 'Arrêtée' : 'En boucle';
+          return this.clock(t.duration) + (t.played ? ', joué' : '');
+        },
+        emoji(t) { return t.loop ? '' : t.emoji ?? ''; },
+        clock(seconds) {
+          const s = Math.max(0, Math.round(seconds));
+          return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        },
+        percent(v) { return `${Math.round(v * 100)} %`; },
+        progress(t) { return `transform: scaleX(${t.duration ? 1 - t.remaining / t.duration : 0})`; },
+        measure() { this.cap = Number(getComputedStyle(document.documentElement).getPropertyValue('--cap')); },
+        show(panel) {
+          this.panel = this.panel === panel ? '' : panel;
+          this.$refs.stage.scrollTop = 0;
+          if (this.panel === 'steps') this.revealStep();
+        },
+        revealStep() {
+          this.$nextTick(() => document.querySelector(`[data-i="${this.index}"]`)?.scrollIntoView({ block: 'center' }));
+        },
+        setTheme(theme) {
+          this.theme = theme;
+          applyTheme(theme);
+          localStorage.setItem(THEME, theme);
         },
 
         // Déroulement
@@ -405,17 +763,22 @@
         },
         go(i) {
           this.index = i;
+          this.show('');
           const s = this.steps[i];
+          this.tracks.forEach(t => { t.played = false; });
+          this.playLoops(s);
+          for (const src of s.play) this.start(this.track(src));
+          this.revealStep();
+        },
+        playLoops(s) {
           for (const t of this.tracks) {
             if (t.playing && t.loop && !(t.src in s.amb) && !s.play.includes(t.src)) this.stop(t);
           }
           for (const src in s.amb) this.start(this.track(src), s.amb[src]);
-          for (const src of s.play) this.start(this.track(src));
-          this.$nextTick(() => document.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'center' }));
         },
         key(e) {
-          if (e.target.closest('input')) return;
           if (e.key === 'Escape') return this.stopAll();
+          if (e.target.closest('input')) return;
           if (this.editing || e.repeat) return;
           if (e.key === ' ' && e.target.closest('button')) return;
           const d = { ' ': 1, ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
@@ -424,30 +787,45 @@
 
         // Sons
         tap(t) {
-          if (this.editing && this.step) {
+          if (this.choosing(t)) {
             const near = this.step.near;
             near.includes(t.src) ? near.splice(near.indexOf(t.src), 1) : near.push(t.src);
             return this.persist();
           }
-          t.playing ? this.stop(t) : this.start(t);
+          t.playing ? this.stop(t) : this.start(t, t.kind === 'ambiance' ? t.level : 1);
         },
-        tapAmbiance(t) { t.playing ? this.stop(t) : this.start(t, t.level); },
+        // Chaque son garde sa case tant qu'il joue : un bouton d'arrêt ne bouge jamais sous le doigt.
+        setPlaying(t, playing) {
+          if (t.playing === playing) return;
+          t.playing = playing;
+          const others = this.tracks.filter(o => o !== t && o.playing);
+          if (playing) {
+            t.slot = 0;
+            while (others.some(o => o.slot === t.slot)) t.slot++;
+            return;
+          }
+          // Un son caché plus bas remonte dans la case libérée.
+          const hidden = others.find(o => o.slot >= this.cap);
+          if (hidden && t.slot < this.cap) hidden.slot = t.slot;
+          t.slot = null;
+        },
         start(t, level = 1) {
+          t.level = level;
           if (!t.ready) return;
           this.wake();
           ctx?.resume();
           if (t.kind === 'musique') this.ofKind('musique').filter(o => o !== t && o.playing).forEach(o => this.stop(o));
           clearTimeout(timers.get(t.src));
           const a = audios.get(t.src);
-          t.level = level;
-          t.playing = true;
+          this.setPlaying(t, true);
+          t.played = true;
           // Une ambiance déjà en cours continue sans repartir du début.
-          if (!t.loop) a.currentTime = 0;
+          if (!t.loop) { a.currentTime = 0; t.remaining = t.duration; }
           this.ramp(t, level, t.kind === 'ambiance' ? FADE : 10);
-          if (a.paused) a.play().catch(err => { console.error(t.src, err); t.playing = false; });
+          if (a.paused) a.play().catch(err => { console.error(t.src, err); this.setPlaying(t, false); t.played = false; });
         },
         stop(t, ms = t.kind === 'effet' ? 200 : FADE) {
-          t.playing = false;
+          this.setPlaying(t, false);
           this.ramp(t, 0, ms);
           clearTimeout(timers.get(t.src));
           timers.set(t.src, setTimeout(() => {
@@ -474,6 +852,25 @@
         },
 
         // Modification des étapes, gardée dans ce navigateur
+        edit() {
+          this.liveId = this.step?.id ?? null;
+          this.editing = true;
+          this.select(Math.max(0, this.index));
+        },
+        select(i) {
+          this.index = i;
+          this.panel = '';
+          this.$refs.stage.scrollTop = 0;
+          this.revealStep();
+        },
+        finishEdit() {
+          this.editing = false;
+          const live = this.steps.findIndex(s => s.id === this.liveId);
+          // Étape du spectacle supprimée : rester sur celle affichée.
+          if (live >= 0 || this.liveId === null) this.index = live;
+          this.show('');
+          this.revealStep();
+        },
         persist() { localStorage.setItem(STORE, JSON.stringify(this.steps)); },
         mix() { return Object.fromEntries(this.ofKind('ambiance').filter(t => t.playing).map(t => [t.src, t.level])); },
         addScene() {
@@ -482,13 +879,12 @@
           const id = Math.max(-1, ...this.steps.map(s => s.id)) + 1;
           this.steps.splice(at, 0, { id, act, name: this.newName.trim(), ref: '', amb: this.mix(), play: [], near: [], trans: false, plain: false });
           this.index = at;
+          this.liveId = id;
           this.newName = '';
-          this.saving = false;
           this.persist();
         },
         replaceMix() {
           this.step.amb = this.mix();
-          this.saving = false;
           this.persist();
         },
         move(i, d) {
@@ -497,19 +893,21 @@
           s.act = this.steps[Math.min(i, j)].act;
           this.steps.splice(j, 0, s);
           this.index = j;
+          this.revealStep();
           this.persist();
         },
         remove(i) {
           if (!confirm(`Supprimer « ${this.steps[i].name} » ?`)) return;
           this.steps.splice(i, 1);
-          if (this.index >= i) this.index--;
+          this.index = Math.min(this.index, this.steps.length - 1);
           this.persist();
         },
         restore() {
           if (!confirm('Effacer vos modifications et revenir à la liste d’origine ?')) return;
           localStorage.removeItem(STORE);
           this.steps = defaultSteps();
-          this.index = -1;
+          this.liveId = null;
+          this.select(0);
         },
 
         async wake() {
