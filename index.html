@@ -48,10 +48,10 @@
     body {
       display: grid; overflow: hidden; height: 100dvh;
       grid-template:
-        "status status" auto
-        "steps head" auto
-        "steps stage" minmax(0, 1fr)
-        "bar bar" auto / 17rem minmax(0, 1fr);
+        "status status status" auto
+        "steps head head" auto
+        "steps stage mix" minmax(0, 1fr)
+        "bar bar bar" auto / 17rem minmax(0, 1fr) auto;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
       background: var(--bg); color: var(--text); scrollbar-color: var(--edge) transparent;
       font: var(--m)/1.25 system-ui, sans-serif;
@@ -96,6 +96,7 @@
     .tools button { display: flex; align-items: center; justify-content: center; gap: .5rem; font-size: var(--s); font-weight: 600; white-space: nowrap; }
     .tools .i { width: 1.25rem; height: 1.25rem; }
     .tools .phone { display: none; }
+    .tools [aria-expanded=true] { background: var(--sunk); border-color: var(--text); }
 
     /* Étape en cours */
     .stage { grid-area: stage; overflow-y: auto; overscroll-behavior: contain; padding: 0 1rem 1rem 1.25rem; }
@@ -132,6 +133,23 @@
 
     .bar { position: absolute; inset: auto 0 0; height: 6px; }
     .bar i { display: block; height: 100%; background: var(--live-text); transform-origin: left; transition: transform .25s linear; }
+
+    /* Mixage : les curseurs sont des curseurs horizontaux tournés, pour marcher aussi sur un iPad plus ancien. */
+    .mixer { grid-area: mix; display: flex; min-height: 0; margin-top: .75rem; padding: .9rem .6rem; background: var(--side); border: solid var(--line); border-width: 1px 0 0 1px; border-top-left-radius: 8px; }
+    /* Un curseur par son de l'étape ; sur deux rangées à partir de cinq. */
+    .strips { display: grid; grid-template-columns: repeat(var(--cols), 4.4rem); grid-auto-rows: minmax(0, 1fr); gap: .9rem 0; min-height: 0; }
+    .fader { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-width: 0; min-height: 0; font-size: .8125rem; font-weight: 600; line-height: 1.15; text-align: center; }
+    .fader > span:first-child { display: grid; align-items: end; min-height: 3.45em; }
+    .fader output { font-variant-numeric: tabular-nums; }
+    .rail { position: relative; flex: 1; width: 100%; min-height: 0; container-type: size; }
+    .rail input[type=range] { position: absolute; top: 50%; left: 50%; width: 100cqh; transform: translate(-50%, -50%) rotate(-90deg); -webkit-appearance: none; appearance: none; background: none; touch-action: none; cursor: pointer; }
+    .fader input::-webkit-slider-runnable-track { height: .5rem; border-radius: 4px; background: linear-gradient(90deg, var(--text) calc(var(--v) * 100%), var(--line) 0); }
+    .fader input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.5rem; height: 2.5rem; margin-top: -1rem; border: 2px solid var(--edge); border-radius: 6px; background: linear-gradient(90deg, transparent 45%, var(--text) 45% 55%, transparent 55%) var(--surface); }
+    .fader.on input::-webkit-slider-thumb { border-color: var(--live-text); background: linear-gradient(90deg, transparent 45%, var(--live-text) 45% 55%, transparent 55%) var(--live); }
+    .fader.main { width: 5.25rem; margin-left: .5rem; padding-left: .5rem; border-left: 2px solid var(--edge); font-size: var(--s); font-weight: 700; }
+    .fader.main input::-webkit-slider-runnable-track { height: .75rem; border-radius: 6px; }
+    .fader.main input::-webkit-slider-thumb { width: 2rem; height: 3rem; margin-top: -1.125rem; border-color: var(--cur); background: linear-gradient(90deg, transparent 46%, var(--cur-text) 46% 54%, transparent 54%) var(--cur); }
+    .mixing .group.scene .sounds { grid-template-columns: repeat(auto-fill, minmax(max(12rem, (100% - 1.8rem) / 4), 1fr)); }
 
     /* Commandes : tous les boutons ont la même hauteur */
     .transport {
@@ -187,7 +205,21 @@
       .group.main .sound { height: 8rem; }
     }
     @media (max-width: 1000px) {
-      body { grid-template-columns: 15rem minmax(0, 1fr); }
+      body { grid-template-columns: 15rem minmax(0, 1fr) auto; }
+    }
+    @media (min-width: 701px) and (max-width: 1000px) and (min-height: 561px) {
+      body {
+        grid-template:
+          "status status" auto
+          "steps head" auto
+          "steps stage" minmax(0, 1fr)
+          "steps mix" auto
+          "bar bar" auto / 15rem minmax(0, 1fr);
+      }
+      .head { flex-direction: column-reverse; gap: .75rem; }
+      .tools { align-self: flex-end; }
+      .mixer { height: 20rem; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+      .strips { flex: 1; grid-template-columns: repeat(var(--n), minmax(0, 4.4rem)); }
     }
     @media (max-width: 700px) {
       :root { --xl: 1.5rem; }
@@ -195,6 +227,7 @@
         grid-template:
           "status" auto
           "head" auto
+          "mix" auto
           "stage" minmax(0, 1fr)
           "bar" auto / minmax(0, 1fr);
       }
@@ -205,11 +238,13 @@
       .head { flex-direction: column-reverse; gap: .6rem; padding: .5rem .75rem .25rem; }
       .tools { width: 100%; }
       .tools button { flex: auto; padding-inline: .25rem; }
+      .tools .i { display: none; }
+      .mixer { max-height: 45dvh; margin: .5rem 0 0; border-width: 1px 0; border-radius: 0; }
       .tools .phone { display: flex; }
       .stage { padding: 0 .75rem .75rem; }
       .group { margin-top: .6rem; }
-      .sounds, .group.scene .sounds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-      .group.scene .sound { height: auto; min-height: 4.75rem; padding: .4rem .5rem .5rem; gap: 0 .4rem; }
+      .sounds, .group.scene .sounds, .mixing .group.scene .sounds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+      .group.scene .sound, .mixing .group.scene .sound { height: auto; min-height: 4.75rem; padding: .4rem .5rem .5rem; gap: 0 .4rem; }
       .group.main .name { font-size: var(--m); }
       .emblem, .group.main .emblem { width: 1.5rem; font-size: 1.35rem; }
       .transport { gap: .5rem; padding: .5rem .5rem calc(.5rem + env(safe-area-inset-bottom)); }
@@ -230,10 +265,23 @@
       .head { padding-block: .4rem 0; }
       .transport { padding-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); }
       .transport button { height: 3.25rem; }
+      .tools .i { display: none; }
+      .mixer { width: 19rem; margin-top: .25rem; }
+    }
+    /* Pas assez de hauteur pour des curseurs debout : une ligne par son. */
+    @media (max-width: 700px), (max-height: 560px) {
+      .mixer { flex-direction: column; overflow-y: auto; overscroll-behavior: contain; padding: .25rem .75rem 0; }
+      .strips { display: block; min-height: auto; }
+      .fader, .fader.main { flex: none; flex-direction: row; width: 100%; margin: 0; padding: 0; border-left: 0; font-size: var(--s); text-align: left; }
+      .fader.main { position: sticky; bottom: 0; margin-top: auto; background: var(--side); border-top: 2px solid var(--edge); }
+      .fader > span:first-child { flex: none; width: 6.5rem; min-height: 0; }
+      .fader output { flex: none; width: 3rem; text-align: right; }
+      .rail { height: 3rem; container-type: normal; }
+      .rail input[type=range] { position: static; width: 100%; transform: none; touch-action: pan-y; }
     }
   </style>
 </head>
-<body x-data="regie()" :class="{ listing: panel === 'steps' }" @keydown.window="key($event)"
+<body x-data="regie()" :class="{ listing: panel === 'steps', mixing: mixerShown }" @keydown.window="key($event)"
       @click="$event.detail && $event.target.closest('button')?.blur()">
 
   <svg style="display:none">
@@ -249,6 +297,7 @@
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
     <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
+    <symbol id="i-mixer" viewBox="0 0 24 24"><path d="M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2M2 14.500h6M9 8.500h6M16 16.500h6"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01"/></symbol>
     <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   </svg>
@@ -289,6 +338,7 @@
     <div class="tools">
       <button class="phone" x-show="!panel" @click="show('steps')"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>Étapes</button>
       <button x-show="!editing && !panel" @click="show('bank')"><svg class="i" aria-hidden="true"><use href="#i-all"/></svg>Tous les sons</button>
+      <button x-show="!editing && panel !== 'settings'" :aria-expanded="mixing" @click="mixing = !mixing"><svg class="i" aria-hidden="true"><use href="#i-mixer"/></svg>Mixage</button>
       <button x-show="!editing && !panel" @click="show('settings')"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</button>
       <button x-show="adding && !panel" x-cloak @click="adding = ''"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Annuler</button>
       <button x-show="panel" x-cloak @click="show('')"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span x-text="step ? 'Retour à l’étape' : 'Fermer'"></span></button>
@@ -314,7 +364,7 @@
                     <button :disabled="!t.ready" :aria-label="`${t.playing ? 'Arrêter' : 'Écouter'} ${t.name}`" @click="toggle(t)"><svg class="i" aria-hidden="true"><use :href="t.playing ? '#i-playing' : '#i-idle'"/></svg></button>
                     <label class="slider">
                       <span x-text="`${emoji(t)} ${t.name}`.trim()"></span>
-                      <input type="range" min="0.05" max="1" step="0.05" :value="levelOf(step, t.src)" @input="setLevel(t, $el.valueAsNumber)" @change="persist()" @pointerup="$el.blur()">
+                      <input type="range" min="0" max="1.5" step="0.05" :value="levelOf(step, t.src)" @input="setLevel(t, $el.valueAsNumber)" @change="persistMix()" @pointerup="$el.blur()">
                       <output x-text="percent(levelOf(step, t.src))"></output>
                     </label>
                     <button class="remove" :aria-label="`Retirer ${t.name}`" @click="removeSound(k[0], t)">Retirer</button>
@@ -416,6 +466,29 @@
     </template>
   </main>
 
+  <aside class="mixer" aria-label="Mixage" x-show="mixerShown" x-cloak>
+    <div class="strips" x-show="mixTracks.length" :style="`--n: ${mixTracks.length}; --cols: ${mixTracks.length > 4 ? Math.ceil(mixTracks.length / 2) : mixTracks.length}`">
+      <template x-for="t in mixTracks" :key="t.src">
+        <label class="fader" :class="{ on: t.playing }" :data-mix="t.src">
+          <span x-text="t.name"></span>
+          <span class="rail">
+            <input type="range" min="0" max="1.5" step="0.01" :value="levelOf(step, t.src)" :style="`--v: ${levelOf(step, t.src) / 1.5}`"
+                   @input="setLevel(t, $el.valueAsNumber)" @change="persistMix()" @pointerup="$el.blur()">
+          </span>
+          <output x-text="percent(levelOf(step, t.src))"></output>
+        </label>
+      </template>
+    </div>
+    <label class="fader main">
+      <span>Principal</span>
+      <span class="rail">
+        <input type="range" min="0" max="1" step="0.01" x-model.number="volumes.main" :style="`--v: ${volumes.main}`"
+               @input="setBus('main')" @change="persistVolumes()" @pointerup="$el.blur()">
+      </span>
+      <output x-text="percent(volumes.main)"></output>
+    </label>
+  </aside>
+
   <div class="transport">
     <button class="stop" @click="stopAll()"><svg class="i" aria-hidden="true"><use href="#i-playing"/></svg>Tout arrêter</button>
     <button class="back" x-show="!editing" :disabled="index < 1" @click="advance(-1)"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span>Précédent</span></button>
@@ -461,8 +534,9 @@
       { kind: 'effet', group: 'evenements', emoji: '🎺', name: 'Fanfare', src: 'fanfare.mp3', vol: 67 },
       { kind: 'effet', group: 'gens', emoji: '👑', name: 'Hérode', src: 'herod.mp3', vol: 58 },
       { kind: 'effet', group: 'gens', emoji: '😡', name: 'Hérode en colère', src: 'herode-colere.mp3', vol: 56 },
+      { kind: 'effet', group: 'evenements', emoji: '🗡️', name: 'Épée', src: 'epee.mp3', vol: 55 },
       { kind: 'effet', group: 'evenements', emoji: '⚰️', name: 'Hérode est mort', src: 'herode-est-mort.mp3', vol: 74 },
-      { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Archélaüs est roi', src: 'archelaus.mp3', vol: 70 },
+      { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Dun dun dun', src: 'archelaus.mp3', vol: 70 },
       { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 1', src: 'porte-frappe.mp3', vol: 75 },
       { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 2', src: 'porte-frappe-2.mp3', vol: 95 },
       { kind: 'effet', group: 'portes', emoji: '🚪', name: 'Porte qui grince', src: 'porte-grince.mp3', vol: 74 },
@@ -497,14 +571,15 @@
         { name: 'L’ange visite Marie', ref: 'Luc 1.26-38', amb: { 'village.mp3': .7 }, near: [ANGE, 'angelic_choir.mp3'] },
         { name: 'Marie part chez Élisabeth', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 } },
         { name: 'Marie chez Élisabeth', ref: 'Luc 1.39-56', amb: { 'village.mp3': .7 }, near: ['porte-frappe.mp3', 'porte-grince.mp3'] },
-        { name: 'Trois mois plus tard, Marie rentre', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 }, play: [TEMPS] },
         { name: 'Naissance de Jean', ref: 'Luc 1.57-80', amb: { 'village.mp3': .5, 'palais-murmures.mp3': .5 }, near: ['surprise.mp3', 'baby-cry.mp3'] },
+        { name: 'Trois mois plus tard, Marie rentre', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 }, play: [TEMPS] },
         { name: 'Marie parle à Joseph', ref: 'Matthieu 1.18-19', amb: { 'village.mp3': .6 } },
         { name: 'La nuit tombe', trans: true, amb: { 'nuit-grillons.mp3': .8 } },
         { name: 'Le rêve de Joseph', ref: 'Matthieu 1.18-25', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE, FIN] },
       ],
       'Bethléem': [
-        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7, 'footsteps.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
+        { name: 'Annonce de l’empereur Auguste', ref: 'Luc 2.1-3', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7 }, near: ['fanfare.mp3'] },
+        { name: 'En route vers Bethléem', ref: 'Luc 2.4-5', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7, 'footsteps.mp3': .8 }, near: ['donkey.mp3'] },
         { name: 'Pas de place à Bethléem', ref: 'Luc 2.6-7', amb: { 'city_market.mp3': .8 }, near: ['porte-frappe.mp3', 'porte-frappe-2.mp3', 'porte-grince.mp3', 'donkey.mp3'] },
         { name: 'Vers l’étable', trans: true, amb: { 'nuit-grillons.mp3': .6, 'footsteps.mp3': .9 }, near: ['porte-grince.mp3'] },
         { name: 'Naissance de Jésus', ref: 'Luc 2.6-7', amb: { 'etable.mp3': .7, 'nuit-grillons.mp3': .4 }, near: ['baby-cry.mp3', 'boeuf.mp3', 'donkey.mp3', 'berceuse.mp3'] },
@@ -518,12 +593,12 @@
       'Les mages': [
         { name: 'Deux ans plus tard', trans: true, play: [TEMPS] },
         { name: 'Les mages suivent l’étoile', ref: 'Matthieu 2.1-2', amb: { 'desert_wind.mp3': .6, 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['etoile.mp3', 'camel-sound.mp3'] },
-        { name: 'Les mages chez Hérode', ref: 'Matthieu 2.1-8', amb: { 'palais-murmures.mp3': .8 }, near: ['fanfare.mp3', 'herod.mp3'] },
+        { name: 'Les mages chez Hérode', ref: 'Matthieu 2.1-8', amb: { 'palais-murmures.mp3': .8 }, near: ['fanfare.mp3', 'herod.mp3', 'archelaus.mp3'] },
         { name: 'La caravane repart', trans: true, amb: { 'pas-sable.mp3': .7, 'clochettes-caravane.mp3': .7 }, near: ['etoile.mp3', 'camel-sound.mp3'] },
         { name: 'Les mages chez Jésus', ref: 'Matthieu 2.9-12', amb: { 'village.mp3': .6 }, near: ['etoile.mp3', 'porte-frappe.mp3', 'baby-babble.mp3', 'camel-sound.mp3'] },
         { name: 'Les mages avertis en rêve', trans: true, ref: 'Matthieu 2.12', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE] },
         { name: 'Les mages rentrent chez eux', trans: true, amb: { 'pas-sable.mp3': .6, 'clochettes-caravane.mp3': .6 }, near: ['camel-sound.mp3'] },
-        { name: 'Hérode est en colère', trans: true, ref: 'Matthieu 2.16', amb: { 'palais-murmures.mp3': .5 }, near: ['herode-colere.mp3', 'herod.mp3', FIN] },
+        { name: 'Hérode est en colère', trans: true, ref: 'Matthieu 2.16', amb: { 'palais-murmures.mp3': .5 }, near: ['herode-colere.mp3', 'epee.mp3', 'herod.mp3'] },
       ],
       'L’Égypte et Nazareth': [
         { name: 'L’ange avertit Joseph', ref: 'Matthieu 2.13', amb: { 'nuit-grillons.mp3': .7 }, near: ['reve.mp3', ANGE] },
@@ -536,14 +611,17 @@
     };
 
     const defaultSteps = () => Object.entries(SHOW).flatMap(([act, list]) =>
-      list.map(s => ({ ref: '', amb: {}, play: [], near: [], trans: false, plain: false, ...structuredClone(s), act })))
+      list.map(s => ({ key: s.name, ref: '', amb: {}, play: [], near: [], trans: false, plain: false, ...structuredClone(s), act })))
       .map((s, id) => ({ ...s, id }));
 
     const STORE = 'nativite-etapes-v1';
     const CACHE = 'nativite-v1'; // même nom dans sw.js
     const FADE = 1200;
     const VOLUMES = 'nativite-volumes-v1';
+    const MIX = 'nativite-mixage-v1';
     const KINDS = ['ambiance', 'effet', 'musique'];
+    // main : volume principal, après tout le reste (musique comprise).
+    const FLAT = { ambiance: 1, effet: 1, musique: 1, main: 1 };
     // Volume de 0 à 100, un demi-décibel par point : 70 = le fichier tel quel, 100 = +15 dB, 0 = muet.
     const gainOf = t => t.vol ? 10 ** ((t.vol - 70) / 40) : 0;
 
@@ -556,7 +634,8 @@
     function setupAudio() {
       ctx = new AudioContext();
       const limiter = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 3, ratio: 12, attack: .003, release: .2 });
-      limiter.connect(ctx.destination);
+      buses.main = new GainNode(ctx);
+      limiter.connect(buses.main).connect(ctx.destination);
       for (const kind of KINDS) {
         buses[kind] = new GainNode(ctx);
         buses[kind].connect(limiter);
@@ -616,7 +695,11 @@
         panel: '', // '', 'bank', 'settings', ou 'steps' (téléphone)
         theme: document.documentElement.dataset.theme,
         copied: false,
-        volumes: { ambiance: 1, effet: 1, musique: 1 },
+        volumes: { ...FLAT },
+        mixing: false,
+        // Volumes réglés par étape : { étape: { son: volume } }. À part des étapes, pour que régler un volume
+        // n'empêche pas ce navigateur de recevoir les nouvelles étapes publiées.
+        mix: JSON.parse(localStorage.getItem(MIX) ?? '{}'),
         // played : déjà lancé dans cette étape.
         tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, played: false, level: .7, duration: 0, remaining: 0 })),
 
@@ -625,6 +708,7 @@
           // footsteps-2.mp3 n'existe plus : les étapes déjà enregistrées passent à footsteps.mp3.
           if (saved) {
             this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
+            this.steps.forEach(s => { s.key ??= s.name; });
             // Un son retiré du site ne doit pas bloquer une étape enregistrée.
             for (const s of this.steps) {
               s.amb = Object.fromEntries(Object.entries(s.amb).filter(([src]) => this.track(src)));
@@ -640,7 +724,7 @@
             // iPad : joue même en mode silencieux.
             if (navigator.audioSession) navigator.audioSession.type = 'playback';
             navigator.serviceWorker?.register('sw.js');
-            KINDS.forEach(kind => this.setBus(kind));
+            Object.keys(buses).forEach(bus => this.setBus(bus));
           }
           this.tracks.forEach(t => this.load(t));
           document.addEventListener('visibilitychange', () => {
@@ -692,6 +776,8 @@
 
         // Affichage
         get step() { return this.steps[this.index]; },
+        get mixerShown() { return this.mixing && !this.editing && this.panel !== 'settings'; },
+        get mixTracks() { return this.step ? [...new Set([...this.soundsIn('near'), ...this.soundsIn('auto')])] : []; },
         get missing() { return this.tracks.filter(t => t.error); },
         get missingNames() {
           const more = this.missing.length - 3;
@@ -752,7 +838,7 @@
           return (list === 'near' ? near : [...Object.keys(amb), ...play]).map(src => this.track(src));
         },
         // Volume du son dans cette étape, en plus de son volume général.
-        levelOf(s, src) { return s?.amb[src] ?? s?.levels?.[src] ?? 1; },
+        levelOf(s, src) { return this.mix[s?.key]?.[src] ?? s?.amb[src] ?? s?.levels?.[src] ?? 1; },
         state(t) {
           if (this.adding) return 'add';
           if (t.error) return 'missing';
@@ -814,7 +900,7 @@
           for (const t of this.tracks) {
             if (t.playing && t.loop && !(t.src in s.amb) && !s.play.includes(t.src)) this.stop(t, out);
           }
-          for (const t of loops) this.start(t, s.amb[t.src], t.playing ? FADE : t.fade);
+          for (const t of loops) this.start(t, this.levelOf(s, t.src), t.playing ? FADE : t.fade);
         },
         key(e) {
           if (e.key === 'Escape') return this.stopAll();
@@ -842,8 +928,8 @@
           this.persist();
         },
         setLevel(t, level) {
-          if (t.src in this.step.amb) this.step.amb[t.src] = level;
-          else this.step.levels = { ...this.step.levels, [t.src]: level };
+          const { key } = this.step; // nom d'origine : reste le même si l'étape est renommée ou déplacée
+          this.mix[key] = { ...this.mix[key], [t.src]: level };
           t.level = level;
           this.setVol(t);
         },
@@ -881,7 +967,7 @@
         ramp(t, level, ms) {
           const v = level * gainOf(t);
           if (LOCAL) {
-            audios.get(t.src).volume = Math.min(1, v * this.volumes[t.kind]);
+            audios.get(t.src).volume = Math.min(1, v * this.volumes[t.kind] * this.volumes.main);
             return;
           }
           const g = gains.get(t.src).gain, now = ctx.currentTime, from = g.value;
@@ -889,9 +975,9 @@
           g.setValueAtTime(from, now);
           g.linearRampToValueAtTime(v, now + ms / 1000);
         },
-        setBus(kind) {
-          if (LOCAL) this.ofKind(kind).filter(t => t.playing).forEach(t => this.ramp(t, t.level, 0));
-          else buses[kind].gain.setTargetAtTime(this.volumes[kind], ctx.currentTime, .02);
+        setBus(bus) {
+          if (LOCAL) this.tracks.filter(t => t.playing && (bus === 'main' || t.kind === bus)).forEach(t => this.ramp(t, t.level, 0));
+          else buses[bus].gain.setTargetAtTime(this.volumes[bus], ctx.currentTime, .02);
         },
         setVol(t) { if (t.playing) this.ramp(t, t.level, 50); },
         // Seuls les volumes changés sont gardés : les autres suivent les valeurs de départ.
@@ -899,10 +985,11 @@
           const sounds = Object.fromEntries(this.tracks.filter((t, i) => t.vol !== TRACKS[i].vol).map(t => [t.src, t.vol]));
           localStorage.setItem(VOLUMES, JSON.stringify({ kinds: this.volumes, sounds }));
         },
+        persistMix() { localStorage.setItem(MIX, JSON.stringify(this.mix)); },
         // Volumes et étapes modifiés, à coller dans un message pour en faire les valeurs de départ.
         async copySettings() {
           this.persistVolumes();
-          const text = JSON.stringify({ volumes: JSON.parse(localStorage.getItem(VOLUMES)), etapes: JSON.parse(localStorage.getItem(STORE)) });
+          const text = JSON.stringify({ volumes: JSON.parse(localStorage.getItem(VOLUMES)), mixage: this.mix, etapes: JSON.parse(localStorage.getItem(STORE)) });
           try {
             await navigator.clipboard.writeText(text);
             this.copied = true;
@@ -912,10 +999,13 @@
           }
         },
         resetVolumes() {
-          if (!confirm('Effacer vos réglages de volume ?')) return;
+          if (!confirm('Effacer vos réglages de volume, y compris le mixage de chaque étape ?')) return;
           localStorage.removeItem(VOLUMES);
-          this.volumes = { ambiance: 1, effet: 1, musique: 1 };
-          KINDS.forEach(kind => this.setBus(kind));
+          localStorage.removeItem(MIX);
+          this.mix = {};
+          this.tracks.filter(t => t.playing).forEach(t => { t.level = this.levelOf(this.step, t.src); });
+          this.volumes = { ...FLAT };
+          Object.keys(FLAT).forEach(bus => this.setBus(bus));
           this.tracks.forEach((t, i) => { t.vol = TRACKS[i].vol; this.setVol(t); });
         },
 
@@ -946,7 +1036,7 @@
           const at = this.index + 1;
           const act = this.step?.act ?? 'Mes scènes';
           const id = Math.max(-1, ...this.steps.map(s => s.id)) + 1;
-          this.steps.splice(at, 0, { id, act, name: trans ? 'Nouvelle sous-étape' : 'Nouvelle scène', ref: '', amb: {}, play: [], near: [], trans, plain: false });
+          this.steps.splice(at, 0, { id, key: `nouvelle-${Date.now()}`, act, name: trans ? 'Nouvelle sous-étape' : 'Nouvelle scène', ref: '', amb: {}, play: [], near: [], trans, plain: false });
           this.persist();
           this.select(at);
           this.$nextTick(() => document.getElementById('step-name').select());
