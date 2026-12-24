@@ -633,7 +633,9 @@
       .map((s, id) => ({ ...s, id }));
 
     const STORE = 'nativite-etapes-v1';
-    const CACHE = 'nativite-v1'; // même nom dans sw.js
+    const CACHE = 'nativite-v2'; // même nom dans sw.js
+    // Les réglages enregistrés désignent les sons par leur nom seul (src) : le dossier ne s'ajoute qu'ici.
+    const urlOf = src => `sons/${src}`;
     const FADE = 1200;
     const VOLUMES = 'nativite-volumes-v1';
     const MIX = 'nativite-mixage-v1';
@@ -674,12 +676,12 @@
     }
 
     async function loadBlob(src) {
-      const res = await fetch(src);
+      const res = await fetch(urlOf(src));
       if (!res.ok) throw new Error(`${src} : ${res.status}`);
       const copy = res.clone();
       const blob = await res.blob();
       // Copie pour jouer sans Internet ; un cache plein ne doit pas bloquer le son.
-      if ('caches' in window) caches.open(CACHE).then(c => c.put(src, copy)).catch(console.warn);
+      if ('caches' in window) caches.open(CACHE).then(c => c.put(urlOf(src), copy)).catch(console.warn);
       return blob;
     }
 
@@ -775,7 +777,7 @@
           if (LOCAL) {
             const a = this.listen(t, new Audio());
             a.addEventListener('canplaythrough', () => { t.ready = true; }, { once: true });
-            a.src = t.src;
+            a.src = urlOf(t.src);
             return;
           }
           try {

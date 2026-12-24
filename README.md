@@ -65,12 +65,28 @@ Puis ouvrir http://localhost:8000. Double-cliquer sur `index.html` fonctionne au
 | `index.html` | Toute la page : styles, interface, sons (`TRACKS`) et étapes (`SHOW`) |
 | `sw.js` | Fonctionnement sans Internet |
 | `vendor/alpine.min.js` | [Alpine.js](https://alpinejs.dev/) 3.14.9, copié ici pour ne dépendre d'aucun site |
-| `*.mp3` | Les sons |
-| `sons-a-trouver.md` | Source de chaque son ajouté, recherches prêtes et marche à suivre pour ajouter un son |
+| `sons/` | Les 44 sons |
 | `CHANGELOG.md` | Ce qui a changé |
+| `AGENTS.md` | Consignes pour les assistants de code |
 
 La page est publiée par GitHub Pages : un push sur le dépôt la met à jour après une minute ou deux.
 
+## Ajouter un son
+
+1. Copier le mp3 dans `sons/` (nom court, sans espace ni accent).
+2. Dans `index.html`, ajouter une ligne dans `TRACKS` :
+
+   ```js
+   { kind: 'effet', group: 'evenements', emoji: '🔔', name: 'Clochettes', src: 'clochettes.mp3', vol: 70 },
+   ```
+
+   - `kind` : `ambiance` (en boucle), `effet` ou `musique`.
+   - `group`, pour les effets seulement : `gens`, `animaux`, `portes` ou `evenements`.
+   - `vol` : volume de départ, de 0 à 100. 70 joue le fichier tel quel.
+3. Pour l'associer à une étape, l'ajouter dans `SHOW`, ou directement dans la page.
+
 ## Droits sur les sons
 
-La plupart des sons viennent de [Pixabay](https://pixabay.com/service/license-summary/). Chaque son garde sa propre licence. Quelques-uns ont une source ou une licence **à vérifier**, dont la musique du temple et le chameau : voir `sons-a-trouver.md` avant de les réutiliser. La source des sons de la première version (2025) n'y est pas notée, sauf pour ceux qui ont été remplacés.
+La plupart des sons viennent de [Pixabay](https://pixabay.com/service/license-summary/). Chaque son garde sa propre licence.
+
+Source ou licence **à vérifier** avant de réutiliser : `musique-temple.mp3`, `camel-sound.mp3`, `herode-est-mort.mp3`, `swoosh-gab.mp3`, et les sons de la première version (2025) qui n'ont pas été remplacés.

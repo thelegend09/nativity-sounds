@@ -1,8 +1,13 @@
 // Garde la page utilisable sans Internet. Les mp3 sont mis en cache par index.html.
-const CACHE = 'nativite-v1'; // même nom dans index.html
+const CACHE = 'nativite-v2'; // même nom dans index.html
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'vendor/alpine.min.js'])));
+});
+
+// Efface les copies des versions précédentes du cache.
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(names => Promise.all(names.filter(n => n !== CACHE).map(n => caches.delete(n)))));
 });
 
 // Réseau d'abord, pour recevoir les mises à jour ; cache si le réseau ne répond pas.
