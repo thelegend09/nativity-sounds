@@ -165,6 +165,10 @@
     .row .delete { margin-left: auto; }
     .panels { display: flex; flex-wrap: wrap; gap: 0 4rem; }
     .tabs { margin-top: 1.5rem; }
+    .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr)); gap: 0 2rem; }
+    .level { display: flex; align-items: center; gap: .75rem; }
+    .level > button { flex: none; display: grid; place-items: center; width: 3rem; padding: 0; border: 0; background: none; }
+    .level .slider { flex: 1; min-width: 0; grid-template-columns: 9.5rem minmax(0, 1fr) 2rem; gap: .75rem; }
     .choice button { display: flex; align-items: center; gap: .5rem; }
     .choice button[aria-pressed=true] { border-color: var(--text); font-weight: 700; }
     .choice button[aria-pressed=false] .i { visibility: hidden; }
@@ -358,21 +362,32 @@
           <template x-for="k in [['ambiance', 'Ambiances'], ['effet', 'Effets'], ['musique', 'Musique']]" :key="k[0]">
             <label class="slider">
               <span x-text="k[1]"></span>
-              <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes[k[0]]" @input="setBus(k[0])" @pointerup="$el.blur()">
+              <input type="range" min="0" max="1.5" step="0.05" x-model.number="volumes[k[0]]" @input="setBus(k[0])" @change="persistVolumes()" @pointerup="$el.blur()">
               <output x-text="percent(volumes[k[0]])"></output>
             </label>
           </template>
         </section>
-        <section class="panel" x-show="playingAmbiances.length">
-          <h2>Ambiances en cours</h2>
-          <template x-for="t in playingAmbiances" :key="t.src">
-            <label class="slider">
-              <span x-text="t.name"></span>
-              <input type="range" min="0.05" max="1" step="0.05" x-model.number="t.level" @input="ramp(t, t.level, 50)" @pointerup="$el.blur()">
-              <output x-text="percent(t.level)"></output>
-            </label>
-          </template>
-        </section>
+        <template x-for="g in volumeGroups" :key="g.title">
+          <section class="panel">
+            <h2 x-text="g.title"></h2>
+            <div class="levels">
+              <template x-for="t in g.tracks" :key="t.src">
+                <div class="level" :data-vol="t.src">
+                  <button :disabled="!t.ready" :aria-label="`${t.playing ? 'Arrêter' : 'Écouter'} ${t.name}`" @click="tap(t)"><svg class="i" aria-hidden="true"><use :href="t.playing ? '#i-playing' : '#i-idle'"/></svg></button>
+                  <label class="slider">
+                    <span x-text="t.name"></span>
+                    <input type="range" min="0" max="100" step="1" x-model.number="t.vol" @input="setVol(t)" @change="persistVolumes()" @pointerup="$el.blur()">
+                    <output x-text="t.vol"></output>
+                  </label>
+                </div>
+              </template>
+            </div>
+          </section>
+        </template>
+        <div class="row">
+          <button @click="copySettings()" x-text="copied ? 'Réglages copiés' : 'Copier mes réglages'"></button>
+          <button @click="resetVolumes()">Revenir aux volumes de départ</button>
+        </div>
         <div class="panels">
         <section class="panel">
           <h2>Affichage</h2>
@@ -409,51 +424,54 @@
 
   <script>
     // ambiance : en boucle, se superposent. effet : une fois, se superposent. musique : une à la fois.
-    // lufs : volume mesuré du fichier (ffmpeg -i x.mp3 -af ebur128 -f null -). Sert à égaliser les sons.
+    // vol : volume de départ, de 0 à 100 (voir gainOf). Se règle dans la page, son par son.
+    // cuts : sons arrêtés quand celui-ci démarre.
     // group : rangement des effets dans « Tous les sons » (voir GROUPS).
     const TRACKS = [
-      { kind: 'ambiance', name: 'Temple', src: 'temple.mp3', lufs: -19.5 },
-      { kind: 'ambiance', name: 'Village calme', src: 'village.mp3', lufs: -20.4 },
-      { kind: 'ambiance', name: 'Ville', src: 'city_market.mp3', lufs: -27.8 },
-      { kind: 'ambiance', name: 'Palais, murmures', src: 'palais-murmures.mp3', lufs: -27.5 },
-      { kind: 'ambiance', name: 'Étable', src: 'etable.mp3', lufs: -23.5 },
-      { kind: 'ambiance', name: 'Nuit, grillons', src: 'nuit-grillons.mp3', lufs: -39.4 },
-      { kind: 'ambiance', name: 'Feu de camp', src: 'feu-de-camp.mp3', lufs: -34.8 },
-      { kind: 'ambiance', name: 'Désert', src: 'desert_wind.mp3', lufs: -29.4 },
-      { kind: 'ambiance', name: 'Musique d’Égypte', src: 'egypte.mp3', lufs: -20.4 },
-      { kind: 'ambiance', name: 'Marche 1', src: 'footsteps.mp3', lufs: -30.5 },
-      { kind: 'ambiance', name: 'Marche 2', src: 'footsteps-2.mp3', lufs: -37.2 },
-      { kind: 'ambiance', name: 'Course', src: 'course.mp3', lufs: -17.7 },
-      { kind: 'ambiance', name: 'Sabots', src: 'sabots-marche.mp3', lufs: -30.8 },
-      { kind: 'ambiance', name: 'Pas dans le sable', src: 'pas-sable.mp3', lufs: -20.9 },
-      { kind: 'ambiance', name: 'Clochettes de caravane', src: 'clochettes-caravane.mp3', lufs: -21.2 },
+      { kind: 'ambiance', name: 'Temple', src: 'temple.mp3', vol: 63 },
+      { kind: 'ambiance', name: 'Village calme', src: 'village.mp3', vol: 71 },
+      { kind: 'ambiance', name: 'Campagne', src: 'campagne.mp3', vol: 79 },
+      { kind: 'ambiance', name: 'Oiseaux', src: 'oiseaux.mp3', vol: 62 },
+      { kind: 'ambiance', name: 'Ville', src: 'city_market.mp3', vol: 78 },
+      { kind: 'ambiance', name: 'Palais, murmures', src: 'palais-murmures.mp3', vol: 77 },
+      { kind: 'ambiance', name: 'Étable', src: 'etable.mp3', vol: 69 },
+      { kind: 'ambiance', name: 'Nuit, grillons', src: 'nuit-grillons.mp3', vol: 70 },
+      { kind: 'ambiance', name: 'Feu de camp', src: 'feu-de-camp.mp3', vol: 92 },
+      { kind: 'ambiance', name: 'Désert', src: 'desert_wind.mp3', vol: 81 },
+      { kind: 'ambiance', name: 'Musique d’Égypte', src: 'egypte.mp3', vol: 45 },
+      { kind: 'ambiance', name: 'Rêve', src: 'reve.mp3', vol: 51, cuts: ['egypte.mp3'] },
+      { kind: 'ambiance', name: 'Marche', src: 'footsteps.mp3', vol: 68 },
+      { kind: 'ambiance', name: 'Course', src: 'course.mp3', vol: 57 },
+      { kind: 'ambiance', name: 'Sabots', src: 'sabots-marche.mp3', vol: 84 },
+      { kind: 'ambiance', name: 'Pas dans le sable', src: 'pas-sable.mp3', vol: 64 },
+      { kind: 'ambiance', name: 'Clochettes de caravane', src: 'clochettes-caravane.mp3', vol: 64 },
 
-      { kind: 'effet', group: 'gens', emoji: '👼', name: 'Visite d’un ange', src: 'swoosh-gab.mp3', lufs: -9.5 },
-      { kind: 'effet', group: 'evenements', emoji: '💭', name: 'Rêve', src: 'reve.mp3', lufs: -33.3 },
-      { kind: 'effet', group: 'evenements', emoji: '⏳', name: 'Saut dans le temps', src: 'saut-temps.mp3', lufs: -19.6 },
-      { kind: 'effet', group: 'evenements', emoji: '✨', name: 'Étoile', src: 'etoile.mp3', lufs: -21.7 },
-      { kind: 'effet', group: 'evenements', emoji: '🎺', name: 'Fanfare', src: 'fanfare.mp3', lufs: -14.5 },
-      { kind: 'effet', group: 'gens', emoji: '👑', name: 'Hérode', src: 'herod.mp3', lufs: -9.8 },
-      { kind: 'effet', group: 'evenements', emoji: '⚰️', name: 'Hérode est mort', src: 'herode-est-mort.mp3', lufs: -18.5 },
-      { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Archélaüs est roi', src: 'archelaus.mp3', lufs: -16.2 },
-      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 1', src: 'porte-frappe.mp3', lufs: -18.4 },
-      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 2', src: 'porte-frappe-2.mp3', lufs: -28.5 },
-      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'Porte qui grince', src: 'porte-grince.mp3', lufs: -34.7 },
-      { kind: 'effet', group: 'animaux', emoji: '🐴', name: 'Âne', src: 'donkey.mp3', lufs: -28.5 },
-      { kind: 'effet', group: 'animaux', emoji: '🐂', name: 'Bœuf', src: 'boeuf.mp3', lufs: -10.6 },
-      { kind: 'effet', group: 'animaux', emoji: '🐑', name: 'Mouton', src: 'sheep.mp3', lufs: -12.4 },
-      { kind: 'effet', group: 'animaux', emoji: '🐫', name: 'Chameau', src: 'camel-sound.mp3', lufs: -15 },
-      { kind: 'effet', group: 'gens', emoji: '😱', name: 'Cri de peur', src: 'scream.mp3', lufs: -16.4 },
-      { kind: 'effet', group: 'gens', emoji: '👶', name: 'Bébé cute', src: 'baby-babble.mp3', lufs: -18.7 },
-      { kind: 'effet', group: 'gens', emoji: '😢', name: 'Bébé pleure', src: 'baby-cry.mp3', lufs: -24.3 },
+      { kind: 'effet', group: 'gens', emoji: '👼', name: 'Visite d’un ange', src: 'swoosh-gab.mp3', vol: 57 },
+      { kind: 'effet', group: 'evenements', emoji: '⏳', name: 'Saut dans le temps', src: 'saut-temps.mp3', vol: 73 },
+      { kind: 'effet', group: 'evenements', emoji: '✨', name: 'Étoile', src: 'etoile.mp3', vol: 81 },
+      { kind: 'effet', group: 'evenements', emoji: '🎺', name: 'Fanfare', src: 'fanfare.mp3', vol: 67 },
+      { kind: 'effet', group: 'gens', emoji: '👑', name: 'Hérode', src: 'herod.mp3', vol: 58 },
+      { kind: 'effet', group: 'evenements', emoji: '⚰️', name: 'Hérode est mort', src: 'herode-est-mort.mp3', vol: 74 },
+      { kind: 'effet', group: 'evenements', emoji: '😨', name: 'Archélaüs est roi', src: 'archelaus.mp3', vol: 70 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 1', src: 'porte-frappe.mp3', vol: 75 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'On frappe 2', src: 'porte-frappe-2.mp3', vol: 95 },
+      { kind: 'effet', group: 'portes', emoji: '🚪', name: 'Porte qui grince', src: 'porte-grince.mp3', vol: 74 },
+      { kind: 'effet', group: 'animaux', emoji: '🐴', name: 'Âne', src: 'donkey.mp3', vol: 71 },
+      { kind: 'effet', group: 'animaux', emoji: '🐂', name: 'Bœuf', src: 'boeuf.mp3', vol: 59 },
+      { kind: 'effet', group: 'animaux', emoji: '🐑', name: 'Mouton', src: 'sheep.mp3', vol: 63 },
+      { kind: 'effet', group: 'animaux', emoji: '🐫', name: 'Chameau', src: 'camel-sound.mp3', vol: 68 },
+      { kind: 'effet', group: 'gens', emoji: '😱', name: 'Cri de peur', src: 'scream.mp3', vol: 71 },
+      { kind: 'effet', group: 'gens', emoji: '😮', name: 'Foule surprise', src: 'surprise.mp3', vol: 67 },
+      { kind: 'effet', group: 'gens', emoji: '👶', name: 'Bébé cute', src: 'baby-babble.mp3', vol: 75 },
+      { kind: 'effet', group: 'gens', emoji: '😢', name: 'Bébé pleure', src: 'baby-cry.mp3', vol: 87 },
 
-      { kind: 'musique', name: 'Douce nuit (avant-spectacle)', src: 'avant-spectacle.mp3', lufs: -19.5, loop: true },
-      { kind: 'musique', name: 'Chorale d’anges', src: 'angelic_choir.mp3', lufs: -12.6 },
-      { kind: 'musique', name: 'Gloria', src: 'gloria.mp3', lufs: -13.4 },
-      { kind: 'musique', name: 'Flûte de berger', src: 'flute-berger.mp3', lufs: -12 },
-      { kind: 'musique', name: 'Berceuse', src: 'berceuse.mp3', lufs: -15.4 },
-      { kind: 'musique', name: 'Fin de l’acte', src: 'END_OF_ACT.mp3', lufs: -21.1 },
-      { kind: 'musique', name: 'Crédits', src: 'credits.mp3', lufs: -13.2 },
+      { kind: 'musique', name: 'Douce nuit (avant-spectacle)', src: 'avant-spectacle.mp3', vol: 75, loop: true },
+      { kind: 'musique', name: 'Chorale d’anges', src: 'angelic_choir.mp3', vol: 61 },
+      { kind: 'musique', name: 'Gloria', src: 'gloria.mp3', vol: 63 },
+      { kind: 'musique', name: 'Flûte de berger', src: 'flute-berger.mp3', vol: 60 },
+      { kind: 'musique', name: 'Berceuse', src: 'berceuse.mp3', vol: 67 },
+      { kind: 'musique', name: 'Fin de l’acte', src: 'END_OF_ACT.mp3', vol: 78 },
+      { kind: 'musique', name: 'Crédits', src: 'credits.mp3', vol: 62 },
     ];
 
     // amb : ambiances et leur volume (0 à 1). play : sons lancés avec l'étape.
@@ -470,14 +488,15 @@
         { name: 'Marie part chez Élisabeth', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 } },
         { name: 'Marie chez Élisabeth', ref: 'Luc 1.39-56', amb: { 'village.mp3': .7 }, near: ['porte-frappe.mp3', 'porte-grince.mp3'] },
         { name: 'Trois mois plus tard, Marie rentre', trans: true, amb: { 'village.mp3': .5, 'footsteps.mp3': .9 }, play: [TEMPS] },
-        { name: 'Naissance de Jean', ref: 'Luc 1.57-80', amb: { 'village.mp3': .5, 'palais-murmures.mp3': .5 }, near: ['baby-cry.mp3'] },
+        { name: 'Naissance de Jean', ref: 'Luc 1.57-80', amb: { 'village.mp3': .5, 'palais-murmures.mp3': .5 }, near: ['surprise.mp3', 'baby-cry.mp3'] },
+        { name: 'Marie parle à Joseph', ref: 'Matthieu 1.18-19', amb: { 'village.mp3': .6 } },
         { name: 'La nuit tombe', trans: true, amb: { 'nuit-grillons.mp3': .8 } },
         { name: 'Le rêve de Joseph', ref: 'Matthieu 1.18-25', amb: { 'nuit-grillons.mp3': .6 }, near: ['reve.mp3', ANGE, FIN] },
       ],
       'Bethléem': [
-        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'desert_wind.mp3': .6, 'sabots-marche.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
+        { name: 'En route vers Bethléem', ref: 'Luc 2.1-5', amb: { 'campagne.mp3': .7, 'oiseaux.mp3': .7, 'sabots-marche.mp3': .8 }, near: ['fanfare.mp3', 'donkey.mp3'] },
         { name: 'Pas de place à Bethléem', ref: 'Luc 2.6-7', amb: { 'city_market.mp3': .8 }, near: ['porte-frappe.mp3', 'porte-frappe-2.mp3', 'porte-grince.mp3', 'donkey.mp3'] },
-        { name: 'Vers l’étable', trans: true, amb: { 'nuit-grillons.mp3': .6, 'footsteps-2.mp3': .9 }, near: ['porte-grince.mp3'] },
+        { name: 'Vers l’étable', trans: true, amb: { 'nuit-grillons.mp3': .6, 'footsteps.mp3': .9 }, near: ['porte-grince.mp3'] },
         { name: 'Naissance de Jésus', ref: 'Luc 2.6-7', amb: { 'etable.mp3': .7, 'nuit-grillons.mp3': .4 }, near: ['baby-cry.mp3', 'boeuf.mp3', 'donkey.mp3', 'berceuse.mp3'] },
         { name: 'Dans les champs', trans: true, amb: { 'nuit-grillons.mp3': .8, 'feu-de-camp.mp3': .6 } },
         { name: 'Les bergers et les anges', ref: 'Luc 2.8-14', amb: { 'nuit-grillons.mp3': .7, 'feu-de-camp.mp3': .7 }, near: ['flute-berger.mp3', 'sheep.mp3', ANGE, 'scream.mp3', 'angelic_choir.mp3', 'gloria.mp3'] },
@@ -496,7 +515,7 @@
       ],
       'L’Égypte et Nazareth': [
         { name: 'L’ange avertit Joseph', ref: 'Matthieu 2.13', amb: { 'nuit-grillons.mp3': .7 }, near: ['reve.mp3', ANGE] },
-        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'nuit-grillons.mp3': .4, 'sabots-marche.mp3': .8, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
+        { name: 'La fuite en Égypte', trans: true, ref: 'Matthieu 2.14', amb: { 'egypte.mp3': .7, 'nuit-grillons.mp3': .4, 'sabots-marche.mp3': .8, 'pas-sable.mp3': .5 }, near: ['donkey.mp3'] },
         { name: 'En Égypte', ref: 'Matthieu 2.15-20', amb: { 'egypte.mp3': .7 }, near: ['herode-est-mort.mp3', 'reve.mp3', ANGE] },
         { name: 'Sur la route du retour', trans: true, ref: 'Matthieu 2.21-22', amb: { 'desert_wind.mp3': .5, 'sabots-marche.mp3': .8 }, near: ['archelaus.mp3', 'reve.mp3', 'donkey.mp3'] },
         { name: 'La famille s’installe à Nazareth', ref: 'Matthieu 2.23', amb: { 'village.mp3': .7 }, near: ['baby-babble.mp3', FIN] },
@@ -511,8 +530,10 @@
     const STORE = 'nativite-etapes-v1';
     const CACHE = 'nativite-v1'; // même nom dans sw.js
     const FADE = 1200;
-    const TARGET = { ambiance: -24, effet: -16, musique: -17 };
-    const trim = t => 10 ** (Math.min(14, TARGET[t.kind] - t.lufs) / 20);
+    const VOLUMES = 'nativite-volumes-v1';
+    const KINDS = ['ambiance', 'effet', 'musique'];
+    // Volume de 0 à 100, un demi-décibel par point : 70 = le fichier tel quel, 100 = +15 dB, 0 = muet.
+    const gainOf = t => t.vol ? 10 ** ((t.vol - 70) / 40) : 0;
 
     // Ouverte en double-cliquant (file://), la page ne peut pas passer par Web Audio :
     // les sons jouent alors directement, sans fondu.
@@ -524,7 +545,7 @@
       ctx = new AudioContext();
       const limiter = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 3, ratio: 12, attack: .003, release: .2 });
       limiter.connect(ctx.destination);
-      for (const kind in TARGET) {
+      for (const kind of KINDS) {
         buses[kind] = new GainNode(ctx);
         buses[kind].connect(limiter);
       }
@@ -550,18 +571,24 @@
         editing: false, editTab: 'sounds', newName: '',
         panel: '', // '', 'bank', 'settings', ou 'steps' (téléphone)
         theme: document.documentElement.dataset.theme,
+        copied: false,
         volumes: { ambiance: 1, effet: 1, musique: 1 },
         // played : déjà lancé dans cette étape.
         tracks: TRACKS.map(t => ({ ...t, loop: t.loop ?? t.kind === 'ambiance', ready: false, error: false, playing: false, played: false, level: .7, duration: 0, remaining: 0 })),
 
         init() {
           const saved = localStorage.getItem(STORE);
-          if (saved) this.steps = JSON.parse(saved);
+          // footsteps-2.mp3 n'existe plus : les étapes déjà enregistrées passent à footsteps.mp3.
+          if (saved) this.steps = JSON.parse(saved.replaceAll('footsteps-2.mp3', 'footsteps.mp3'));
+          const volumes = JSON.parse(localStorage.getItem(VOLUMES) ?? '{}');
+          Object.assign(this.volumes, volumes.kinds);
+          this.tracks.forEach(t => { t.vol = volumes.sounds?.[t.src] ?? t.vol; });
           if (!LOCAL) {
             setupAudio();
             // iPad : joue même en mode silencieux.
             if (navigator.audioSession) navigator.audioSession.type = 'playback';
             navigator.serviceWorker?.register('sw.js');
+            KINDS.forEach(kind => this.setBus(kind));
           }
           this.tracks.forEach(t => this.load(t));
           document.addEventListener('visibilitychange', () => {
@@ -634,6 +661,16 @@
             { title: 'Démarrent avec l’étape', scene: true, tracks: auto.map(src => this.track(src)) },
             // Lancés depuis « Tous les sons » : visibles ici tant qu'ils jouent.
             { title: 'Autres sons en cours', scene: true, tracks: this.tracks.filter(t => t.playing && !near.includes(t.src) && !auto.includes(t.src)) },
+          ].filter(g => g.tracks.length);
+        },
+        get volumeGroups() {
+          const { near, amb, play } = this.step ?? { near: [], amb: {}, play: [] };
+          const here = new Set([...near, ...Object.keys(amb), ...play]);
+          return [
+            { title: 'Sons de l’étape', tracks: [...here].map(src => this.track(src)) },
+            { title: 'Toutes les ambiances', tracks: this.ofKind('ambiance') },
+            { title: 'Tous les effets', tracks: this.ofKind('effet') },
+            { title: 'Toutes les musiques', tracks: this.ofKind('musique') },
           ].filter(g => g.tracks.length);
         },
         get playingAmbiances() { return this.ofKind('ambiance').filter(t => t.playing); },
@@ -721,7 +758,7 @@
             near.includes(t.src) ? near.splice(near.indexOf(t.src), 1) : near.push(t.src);
             return this.persist();
           }
-          t.playing ? this.stop(t) : this.start(t, t.kind === 'ambiance' ? t.level : 1);
+          t.playing ? this.stop(t) : this.start(t, this.step?.amb[t.src] ?? 1);
         },
         start(t, level = 1) {
           t.level = level;
@@ -729,6 +766,7 @@
           this.wake();
           ctx?.resume();
           if (t.kind === 'musique') this.ofKind('musique').filter(o => o !== t && o.playing).forEach(o => this.stop(o));
+          t.cuts?.map(src => this.track(src)).filter(o => o.playing).forEach(o => this.stop(o));
           clearTimeout(timers.get(t.src));
           const a = audios.get(t.src);
           t.playing = true;
@@ -750,7 +788,7 @@
         },
         stopAll() { this.tracks.filter(t => t.playing).forEach(t => this.stop(t, 300)); },
         ramp(t, level, ms) {
-          const v = level * trim(t);
+          const v = level * gainOf(t);
           if (LOCAL) {
             audios.get(t.src).volume = Math.min(1, v * this.volumes[t.kind]);
             return;
@@ -763,6 +801,31 @@
         setBus(kind) {
           if (LOCAL) this.ofKind(kind).filter(t => t.playing).forEach(t => this.ramp(t, t.level, 0));
           else buses[kind].gain.setTargetAtTime(this.volumes[kind], ctx.currentTime, .02);
+        },
+        setVol(t) { if (t.playing) this.ramp(t, t.level, 50); },
+        // Seuls les volumes changés sont gardés : les autres suivent les valeurs de départ.
+        persistVolumes() {
+          const sounds = Object.fromEntries(this.tracks.filter((t, i) => t.vol !== TRACKS[i].vol).map(t => [t.src, t.vol]));
+          localStorage.setItem(VOLUMES, JSON.stringify({ kinds: this.volumes, sounds }));
+        },
+        // Volumes et étapes modifiés, à coller dans un message pour en faire les valeurs de départ.
+        async copySettings() {
+          this.persistVolumes();
+          const text = JSON.stringify({ volumes: JSON.parse(localStorage.getItem(VOLUMES)), etapes: JSON.parse(localStorage.getItem(STORE)) });
+          try {
+            await navigator.clipboard.writeText(text);
+            this.copied = true;
+            setTimeout(() => { this.copied = false; }, 2500);
+          } catch {
+            prompt('Copiez ce texte :', text);
+          }
+        },
+        resetVolumes() {
+          if (!confirm('Effacer vos réglages de volume ?')) return;
+          localStorage.removeItem(VOLUMES);
+          this.volumes = { ambiance: 1, effet: 1, musique: 1 };
+          KINDS.forEach(kind => this.setBus(kind));
+          this.tracks.forEach((t, i) => { t.vol = TRACKS[i].vol; this.setVol(t); });
         },
 
         // Modification des étapes, gardée dans ce navigateur

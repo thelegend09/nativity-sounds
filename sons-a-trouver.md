@@ -12,7 +12,7 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `etable.mp3` | ambiance | 2:53 | [Cows in stable](https://pixabay.com/sound-effects/nature-cows-in-stable-61677/) |
 | `palais-murmures.mp3` | ambiance | 0:50 | [Murmur](https://pixabay.com/sound-effects/people-murmur-27730/) |
 | `sabots-marche.mp3` | ambiance | 2:58 | [Foley Horse Hooves Walking](https://pixabay.com/sound-effects/nature-r26-18-foley-horse-hooves-walking-17029/) |
-| `reve.mp3` | effet | 0:05 | [Flashback Sound (harpe)](https://pixabay.com/sound-effects/film-special-effects-flashback-sound-6848/) |
+| `reve.mp3` | ambiance | 2:22 | « Dream », apalonbeats, Pixabay n° 633759 |
 | `fanfare.mp3` | effet | 0:08 | [Medieval Fanfare](https://pixabay.com/sound-effects/musical-medieval-fanfare-6826/) |
 | `porte-frappe.mp3` | effet | 0:08 | [Knocking on Door](https://pixabay.com/sound-effects/household-knocking-on-door-6022/) |
 | `porte-frappe-2.mp3` | effet | 0:03 | [Knock on door sound effect](https://pixabay.com/sound-effects/household-knock-on-door-sound-effect-504620/) |
@@ -23,15 +23,19 @@ Ils ont été choisis sur le titre, les mots-clés et la durée, **sans les éco
 | `gloria.mp3` | musique | 3:02 | [The Gloria (Choral)](https://pixabay.com/music/choir-the-gloria-choral-399192/) |
 | `flute-berger.mp3` | musique | 0:28 | [Shepherd's Flute](https://pixabay.com/sound-effects/shepherd39s-flute-103937/) |
 | `berceuse.mp3` | musique | 1:59 | [Christmas Lullaby](https://pixabay.com/music/instrumental-christmas-lullaby-582292/) |
-| `temple.mp3` | ambiance | 2:00 | [Cathedral ambience Barcelona](https://pixabay.com/sound-effects/city-cathedral-ambience-barcelona-18006/) |
-| `village.mp3` | ambiance | 2:00 | [Insects Birds Village](https://pixabay.com/sound-effects/film-special-effects-insects-birds-village-596106/) |
-| `egypte.mp3` | ambiance | 4:08 | [Fading Light of the Faiyum (flûte ney)](https://pixabay.com/music/world-fading-light-of-the-faiyum-ancient-egyptian-arabic-ney-flute-176523/) |
+| `temple.mp3` | ambiance | 1:30 | Montage : [Ambient Yeshiva Sounds](https://pixabay.com/sound-effects/people-ambient-yeshiva-sounds-with-shofar-60311/) (prières au loin) et [Crackling Fire](https://pixabay.com/sound-effects/film-special-effects-crackling-fire-584730/) |
+| `village.mp3` | ambiance | 2:36 | [Early Morning Sound in Village](https://pixabay.com/sound-effects/nature-early-morning-sound-in-village-345750/) |
+| `egypte.mp3` | ambiance | 2:29 | « Egypt, Egyptian Desert Music », krasnoshchok, Pixabay n° 511853 (silence final coupé) |
 | `course.mp3` | ambiance | 0:09 | [Group running on dirt](https://pixabay.com/sound-effects/film-special-effects-group-running-on-dirt-96827/) |
 | `pas-sable.mp3` | ambiance | 2:21 | [Footsteps in Sand](https://pixabay.com/sound-effects/film-special-effects-footsteps-in-sand-59620/) |
 | `clochettes-caravane.mp3` | ambiance | 1:49 | [Goat bells](https://pixabay.com/sound-effects/film-special-effects-goat-bells-23602/) |
-| `saut-temps.mp3` | effet | 0:08 | [Slow Cinematic Clock Ticking](https://pixabay.com/sound-effects/film-special-effects-slow-cinematic-clock-ticking-357979/) |
-| `herode-est-mort.mp3` | effet | 0:29 | [Funeral bell, cloche funèbre](https://pixabay.com/sound-effects/film-special-effects-funeral-bell-cloche-fun%C3%A8bre-72923/) |
+| `saut-temps.mp3` | effet | 0:04 | [Mystical Wind Chimes Transition FX](https://pixabay.com/sound-effects/film-special-effects-mystical-wind-chimes-transition-fx-6327/) |
+| `herode-est-mort.mp3` | effet | 0:02 | « dead sound », fourni par Olivier (source à noter) |
 | `archelaus.mp3` | effet | 0:08 | [Dun Dun Duuun](https://pixabay.com/sound-effects/musical-dun-dun-duuun-v01-105105/) |
+| `campagne.mp3` | ambiance | 2:12 | « Natural Chinese countryside sunny 6 », cliffordjohnson, Pixabay n° 415939 |
+| `oiseaux.mp3` | ambiance | 0:22 | « Relaxing bird ambience », virtual_vibes, Pixabay n° 383855 |
+| `footsteps.mp3` | ambiance | 0:50 | [walking-dirtroadforest](https://pixabay.com/sound-effects/nature-walking-dirtroadforest-27432/) |
+| `surprise.mp3` | effet | 0:01 | [Gasp](https://pixabay.com/sound-effects/people-gasp-7063/) |
 
 Les fichiers de plus de 1 Mo ont été réencodés à 128 kbit/s.
 
@@ -72,8 +76,7 @@ Pour une ambiance, préférer les fichiers marqués « loop » ou « seamless »
 
 1. Copier le mp3 dans ce dossier (nom court, sans espace ni accent).
 2. Dans `index.html`, ajouter une ligne dans `TRACKS` :
-   `{ kind: 'effet', name: '🔔 Clochettes', src: 'clochettes.mp3', lufs: -20 },`
+   `{ kind: 'effet', name: '🔔 Clochettes', src: 'clochettes.mp3', vol: 70 },`
    `kind` vaut `ambiance`, `effet` ou `musique`. Ajouter `loop: true` pour faire boucler une musique.
-   `lufs` est le volume mesuré du fichier, pour égaliser les sons entre eux :
-   `ffmpeg -i clochettes.mp3 -af ebur128 -f null -` (ligne « I: » à la fin).
+   `vol` est le volume de départ, de 0 à 100 (70 = le fichier tel quel). Il se règle ensuite dans la page, sous Réglages.
 3. Pour qu'il parte avec une scène, l'ajouter à l'étape voulue dans `SHOW`.
